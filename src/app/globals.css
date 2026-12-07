@@ -1,0 +1,59 @@
+@import "tailwindcss";
+
+:root {
+  /* Ocean Blue Serenity palette */
+  --ocean-950: #03045e;
+  --ocean-800: #023e8a;
+  --ocean-600: #0077b6;
+  --ocean-500: #0096c7;
+  --ocean-400: #00b4d8;
+  --ocean-300: #48cae4;
+  --ocean-200: #90e0ef;
+  --ocean-100: #ade8f4;
+  --ocean-50: #caf0f8;
+
+  /* Neutrals */
+  --background: #ffffff;
+  --surface-tint: #f7fbfe;
+  --border-subtle: #e6eff6;
+  --foreground: #0b132b;
+  --muted-foreground: #4a5872;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-ocean-950: var(--ocean-950);
+  --color-ocean-800: var(--ocean-800);
+  --color-ocean-600: var(--ocean-600);
+  --color-ocean-500: var(--ocean-500);
+  --color-ocean-400: var(--ocean-400);
+  --color-ocean-300: var(--ocean-300);
+  --color-ocean-200: var(--ocean-200);
+  --color-ocean-100: var(--ocean-100);
+  --color-ocean-50: var(--ocean-50);
+  --font-display: var(--font-display), "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-sans: var(--font-sans), "DM Sans", system-ui, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-display);
+}
+
+*:focus-visible {
+  outline: 2px solid var(--ocean-600);
+  outline-offset: 2px;
+}

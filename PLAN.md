@@ -1,0 +1,45 @@
+# Plan Maestro por Fases — icibici
+
+> **Stack oficial:** Next.js (App Router, TypeScript) + Tailwind CSS + shadcn/ui + Lucide icons, desplegado en **Vercel**, con **Supabase 100% nativo** (`@supabase/ssr`, Supabase Auth, PostgreSQL con RLS, Storage y migraciones SQL en `supabase/migrations/`), **Resend** para correos transaccionales y **Mercado Pago (Split directo)** para pagos en CLP.
+
+---
+
+## Decisiones de arquitectura y negocio cerradas
+
+1. **Visibilidad de precios (`P2` + `P5` fusionados):** Al buscar en el Home (`servicio`, `comuna`, `tipo de bicicleta`), el ciclista ve de inmediato los talleres compatibles con **tarifa fija (IVA incluido)** y **próxima hora disponible**, sin muro de registro previo.
+2. **Confirmación y pagos:** Confirmación instantánea según cupos configurados por el taller (`T6`) + **Mercado Pago Split directo** (pago simulado hasta Fase 5). El **código QR en `T9`** certifica la entrega segura de la bicicleta, habilita la evaluación verificada (5 dimensiones, escala `1 a 5`) y actualiza el historial y estado de componentes (*Bien*, *Revisar pronto*, *Cambiar ahora*).
+3. **Autenticación y datos:** Supabase Auth + PostgreSQL con Row Level Security (`ciclista`, `taller`, `admin`) y migraciones SQL versionadas en `supabase/migrations/`.
+4. **Identidad visual y copy:** Paleta **Ocean Blue Serenity** (`#03045E` → `#CAF0F8`), estilo híbrido luminoso + contraste (`#03045E`), tipografías `Plus Jakarta Sans` + `DM Sans`, y tono cercano, claro y profesional en español neutro para Chile.
+
+---
+
+## Roadmap de 5 fases
+
+### Fase 1 — Setup y Landing Page (en curso)
+- Inicializar proyecto Next.js (App Router + TypeScript + Tailwind CSS) y utilidades base estilo shadcn/ui (`src/components/ui/`, `lucide-react`).
+- Configurar design system **Ocean Blue Serenity** en `src/app/globals.css`, tipografías (`Plus Jakarta Sans` y `DM Sans`) y metadata SEO en `src/app/layout.tsx`.
+- Integrar 6 fotografías editoriales reales (licencia libre Pexels) de ciclistas (familias, mujeres, hombres, deportistas y jóvenes) en `public/images/` (fáciles de reemplazar por fotos propias).
+- Definir catálogo centralizado en `src/lib/catalog.ts` (6 tipos de bicicleta, 10 servicios en 5 categorías, 6 comunas iniciales, 5 dimensiones de evaluación y talleres de ejemplo para vista previa).
+- Construir Landing Page completa (`/`) y vistas iniciales limpias para `/buscar`, `/ingresar`, `/registro`, `/para-talleres` y `/terminos`.
+- Verificar `npm run lint`, `npm run build` y navegación visual en escritorio y móvil.
+
+### Fase 2 — Supabase, Autenticación y Cuenta del Ciclista
+- Conectar `@supabase/ssr` (clientes server/browser y middleware de sesión).
+- Crear esquema SQL inicial en `supabase/migrations/`: perfiles, roles (`ciclista`, `taller`, `admin`), bicicletas (con `tipo` obligatorio), pautas de componentes y buckets de Storage.
+- Implementar registro corto (`R1`/`P3`), ingreso (`R4`), recuperación de contraseña (`Q5`) y verificación de correo sin bloquear la reserva en curso (`M6`).
+- Construir inicio autenticado (`R5` + `Q10`) y **Mi perfil en 4 pestañas** (`C6` + `PF1–PF5`): *Mis reservas*, *Mis bicicletas* (modal en misma página `Q14` y *Archivar* `M5`), *Historial* y *Mis datos* (con canal de aviso preferido).
+
+### Fase 3 — Buscador Técnico y Flujo Completo de Reserva
+- Conectar `/buscar` a Supabase con filtro técnico real (`A2`: servicio + comuna + tipo de bici + frenos + transmisión, soportando *"No sé"*).
+- Implementar flujo completo de reserva: selección de fecha/hora según cupos (`P6`), datos de bicicleta/contacto o sesión (`P4`/`P7`), checkout simulado (`P8`) y confirmación (`P9`).
+- Implementar gestión de reserva para **invitado mediante token seguro** (`Q8`), reagendamiento único sin costo hasta 24 h antes y cancelación según política vigente.
+
+### Fase 4 — Portal de Talleres, Cierre con QR y Aprobación Admin
+- Construir flujo de inscripción del taller (`T1–T5`): datos y foto, catálogo 1:1 de servicios con precio fijo IVA incluido y plazo de entrega estimado, compatibilidad técnica (`T4`) y revisión.
+- Construir panel operativo del taller (`T6–T9`): configuración de horarios/cupos diarios y bloqueos (`T6`), bandeja de reservas confirmadas con recepción de bici y *no-show* (`T7`), cierre de servicio con pauta de 3 estados + generación de QR (`T8`), y confirmación de retiro por escaneo o código (`T9`).
+- Implementar calificación verificada en 5 dimensiones tras retiro QR y backoffice mínimo `/admin/talleres` para aprobar o rechazar talleres.
+
+### Fase 5 — Pagos Reales, Notificaciones y Despliegue Productivo
+- Integrar **Mercado Pago Split directo** (vinculación OAuth de talleres, creación de preferencias con `marketplace_fee`, webhooks idempotentes y manejo de reembolsos).
+- Conectar **Resend** para correos transaccionales (confirmación de reserva, enlace invitado `Q8`, aviso de retiro con QR e invitación a calificar) y **WhatsApp Business API** para notificaciones críticas.
+- Configurar tareas programadas (recordatorios, vencimiento de pagos pendientes) y desplegar en producción en **Vercel**.

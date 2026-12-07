@@ -1,0 +1,38 @@
+import type { Metadata } from "next";
+import { DM_Sans, Plus_Jakarta_Sans } from "next/font/google";
+import "./globals.css";
+
+const plusJakarta = Plus_Jakarta_Sans({
+  variable: "--font-display",
+  subsets: ["latin"],
+  weight: ["500", "600", "700", "800"],
+});
+
+const dmSans = DM_Sans({
+  variable: "--font-sans",
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+});
+
+export const metadata: Metadata = {
+  title: "icibici | Agenda talleres de bicicletas en tu comuna con precio fijo",
+  description:
+    "Compara talleres de bicicletas en Santiago compatibles con tu bicicleta, revisa tarifas fijas con IVA incluido y agenda tu hora en línea con retiro por código QR.",
+};
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html
+      lang="es-CL"
+      className={`${plusJakarta.variable} ${dmSans.variable} h-full antialiased`}
+    >
+      <body className="min-h-full flex flex-col bg-white text-[#0B132B]">
+        {children}
+      </body>
+    </html>
+  );
+}
