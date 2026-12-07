@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Search } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
@@ -5,40 +6,44 @@ import { cn } from "@/lib/utils";
 
 export function FinalCtaSection() {
   return (
-    <section className="bg-white py-16 sm:py-20">
+    <section className="bg-white py-16 sm:py-24">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-[#03045E] via-[#023E8A] to-[#0077B6] px-6 py-12 text-white shadow-[0_24px_60px_rgba(3,4,94,0.22)] sm:px-12 sm:py-16">
+        <div className="relative overflow-hidden rounded-3xl bg-[#023E8A] px-8 py-14 text-white sm:px-14 sm:py-20">
+          <Image
+            src="/images/hero-cyclist.jpg"
+            alt="Ciclistas disfrutando en bicicleta al aire libre"
+            fill
+            sizes="100vw"
+            className="object-cover object-center opacity-35"
+          />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -right-16 -top-16 h-72 w-72 rounded-full bg-[#00B4D8]/25 blur-3xl"
+            className="absolute inset-0 bg-gradient-to-r from-[#023E8A]/95 via-[#023E8A]/80 to-[#023E8A]/45"
           />
 
-          <div className="relative flex flex-col items-start justify-between gap-8 lg:flex-row lg:items-center">
-            <div className="max-w-2xl space-y-3">
-              <h2 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">
-                Encuentra un taller en tu comuna y agenda tu hora en línea
+          <div className="relative z-10 flex flex-col items-start justify-between gap-8 lg:flex-row lg:items-center">
+            <div className="max-w-xl space-y-3">
+              <h2 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+                Agenda tu próxima mantención en línea
               </h2>
               <p className="text-base leading-relaxed text-[#CAF0F8]">
-                Revisa talleres compatibles con tu bicicleta, compara tarifas fijas con IVA incluido y reserva con entrega validada mediante código QR.
+                Talleres compatibles en tu comuna, tarifas con IVA incluido y retiro con código QR.
               </p>
             </div>
 
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center shrink-0">
+            <div className="flex shrink-0 flex-col gap-3 sm:flex-row sm:items-center">
               <Link
                 href="/buscar"
                 className={cn(buttonVariants({ variant: "white", size: "lg" }), "px-7")}
               >
                 <Search className="h-4 w-4" aria-hidden="true" />
-                Ver talleres y precios
+                Buscar talleres
               </Link>
               <Link
                 href="/registro"
-                className={cn(
-                  buttonVariants({ variant: "accent", size: "lg" }),
-                  "px-6"
-                )}
+                className={cn(buttonVariants({ variant: "accent", size: "lg" }), "px-6")}
               >
-                Crear cuenta de ciclista
+                Crear cuenta
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             </div>

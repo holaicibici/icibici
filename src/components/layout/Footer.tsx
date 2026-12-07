@@ -15,7 +15,7 @@ export function Footer() {
 
           <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">
             <div className="space-y-3">
-              <p className="text-xs font-bold uppercase tracking-wider text-[#03045E]">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#023E8A]">
                 Ciclistas
               </p>
               <ul className="space-y-2 text-sm text-[#4A5872]">
@@ -38,7 +38,7 @@ export function Footer() {
             </div>
 
             <div className="space-y-3">
-              <p className="text-xs font-bold uppercase tracking-wider text-[#03045E]">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#023E8A]">
                 Talleres
               </p>
               <ul className="space-y-2 text-sm text-[#4A5872]">
@@ -62,7 +62,7 @@ export function Footer() {
             </div>
 
             <div className="space-y-3 col-span-2 sm:col-span-1">
-              <p className="text-xs font-bold uppercase tracking-wider text-[#03045E]">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#023E8A]">
                 Respaldo y legal
               </p>
               <ul className="space-y-2 text-sm text-[#4A5872]">

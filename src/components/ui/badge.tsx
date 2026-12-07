@@ -8,7 +8,7 @@ const badgeVariants = cva(
     variants: {
       variant: {
         ice: "bg-[#CAF0F8] text-[#023E8A] border border-[#ADE8F4]",
-        navy: "bg-[#03045E] text-white",
+        navy: "bg-[#023E8A] text-white",
         cyan: "bg-[#00B4D8]/20 text-[#90E0EF] border border-[#00B4D8]/40",
         outline: "bg-white text-[#023E8A] border border-[#ADE8F4]",
         success: "bg-emerald-50 text-emerald-800 border border-emerald-200",

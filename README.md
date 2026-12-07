@@ -34,3 +34,16 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+## Supabase (Cloud & Local)
+
+- **Cloud (`dmttbjuytykykzruljpe`):** Configured by default in `.env.local` (not tracked by Git; copy `.env.example` as a base).
+- **Local (Docker):** Uses ports `54420–54429` in `supabase/config.jsonc` so it can run alongside other local Supabase stacks:
+  - API: `http://127.0.0.1:54421`
+  - Studio: `http://127.0.0.1:54423`
+  - Mailpit: `http://127.0.0.1:54424`
+- **Comandos útiles:**
+  - `npm run supabase:start` / `npm run supabase:stop` / `npm run supabase:status`
+  - `npm run db:types:local` (regenera `src/types/database.ts` desde la DB local)
+- **Alternar entorno local vs. nube:** respalda `.env.local` si apunta a Cloud y copia `.env.supabase-local` a `.env.local` (luego restaura `.env.local` para volver a Cloud).
+

@@ -44,7 +44,7 @@ async function BuscarResults({ searchParams }: BuscarPageProps) {
   return (
     <>
       <div className="space-y-2">
-        <h1 className="text-2xl font-extrabold tracking-tight text-[#03045E] sm:text-3xl">
+        <h1 className="text-2xl font-extrabold tracking-tight text-[#023E8A] sm:text-3xl">
           {selectedService.label}
           {selectedCommune ? ` en ${selectedCommune.label}` : " en Santiago"}
           {selectedBikeType ? ` · ${selectedBikeType.label}` : ""}
@@ -63,7 +63,7 @@ async function BuscarResults({ searchParams }: BuscarPageProps) {
 
       {matchingWorkshops.length === 0 ? (
         <div className="rounded-2xl border border-[#ADE8F4] bg-white p-8 text-center space-y-4">
-          <p className="text-lg font-bold text-[#03045E]">
+          <p className="text-lg font-bold text-[#023E8A]">
             No hay talleres de ejemplo para esa combinación exacta.
           </p>
           <p className="text-sm text-[#4A5872]">
@@ -87,7 +87,7 @@ async function BuscarResults({ searchParams }: BuscarPageProps) {
               >
                 <div className="space-y-2.5 flex-1">
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <h2 className="text-xl font-bold text-[#03045E]">
+                    <h2 className="text-xl font-bold text-[#023E8A]">
                       {workshop.name}
                     </h2>
                     <span className="inline-flex items-center gap-1 rounded-full bg-[#CAF0F8] px-2.5 py-0.5 text-xs font-bold text-[#023E8A]">
@@ -126,7 +126,7 @@ async function BuscarResults({ searchParams }: BuscarPageProps) {
                     <p className="text-xs font-semibold uppercase tracking-wide text-[#4A5872]">
                       Precio fijo IVA incl.
                     </p>
-                    <p className="font-[family-name:var(--font-display)] text-2xl font-extrabold text-[#03045E]">
+                    <p className="font-[family-name:var(--font-display)] text-2xl font-extrabold text-[#023E8A]">
                       {formatClp(serviceDetail.priceClp)}
                     </p>
                   </div>
@@ -157,7 +157,7 @@ export default function BuscarPage({ searchParams }: BuscarPageProps) {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Link
               href="/"
-              className="inline-flex items-center gap-2 text-sm font-semibold text-[#0077B6] hover:text-[#03045E]"
+              className="inline-flex items-center gap-2 text-sm font-semibold text-[#0077B6] hover:text-[#023E8A]"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               Volver al inicio

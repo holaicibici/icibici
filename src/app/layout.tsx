@@ -28,6 +28,7 @@ export default function RootLayout({
   return (
     <html
       lang="es-CL"
+      data-scroll-behavior="smooth"
       className={`${plusJakarta.variable} ${dmSans.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-white text-[#0B132B]">

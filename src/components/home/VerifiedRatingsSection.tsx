@@ -1,71 +1,81 @@
-import { CheckCircle2, Star } from "lucide-react";
+import Image from "next/image";
 import { EVALUATION_DIMENSIONS } from "@/lib/catalog";
-import { Badge } from "@/components/ui/badge";
+
+const DIMENSION_IMAGES: Record<string, { src: string; alt: string }> = {
+  punctuality: {
+    src: "/images/eval-puntualidad.jpg",
+    alt: "Ciclista retirando su bicicleta a tiempo en el taller",
+  },
+  response_time: {
+    src: "/images/eval-respuesta.jpg",
+    alt: "Mecánico conversando con un ciclista sobre su bicicleta",
+  },
+  work_quality: {
+    src: "/images/eval-trabajo.jpg",
+    alt: "Ajuste de transmisión y cadena de bicicleta en taller",
+  },
+  kindness: {
+    src: "/images/eval-amabilidad.jpg",
+    alt: "Ciclistas sonriendo fuera de un taller de bicicletas",
+  },
+  trust: {
+    src: "/images/eval-confianza.jpg",
+    alt: "Mecánico experto centrando una rueda de bicicleta",
+  },
+};
 
 export function VerifiedRatingsSection() {
   return (
-    <section className="bg-white py-16 sm:py-24">
+    <section className="bg-white py-20 sm:py-28">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
-          <div className="space-y-4 lg:col-span-5">
-            <Badge variant="ice">Calidad transparente</Badge>
-            <h2 className="text-3xl font-bold tracking-tight text-[#03045E] sm:text-4xl">
-              Evaluaciones verificadas tras cada retiro
-            </h2>
-            <p className="text-base leading-relaxed text-[#4A5872]">
-              Solo puede calificar un taller quien completó su reserva y confirmó el retiro con código QR. Cada evaluación mide cinco criterios del 1 al 5: puntualidad en la entrega, tiempo de respuesta, trabajo bien hecho, amabilidad y confianza en el mecánico.
-            </p>
-            <div className="inline-flex items-center gap-2 rounded-2xl border border-[#ADE8F4] bg-[#F7FBFE] px-4 py-3 text-xs font-medium text-[#023E8A]">
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-[#0077B6]" aria-hidden="true" />
-              Sin reseñas anónimas ni calificaciones sin atención verificada.
-            </div>
-          </div>
+        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+          <h2 className="max-w-xl text-3xl font-extrabold tracking-tight text-[#023E8A] sm:text-4xl">
+            Evaluaciones verificadas tras cada retiro
+          </h2>
+          <p className="max-w-md text-sm leading-relaxed text-[#4A5872] sm:text-base">
+            Solo califica quien retiró con código QR. Cada taller se evalúa del 1 al 5 en cinco criterios.
+          </p>
+        </div>
 
-          <div className="lg:col-span-7">
-            <div className="rounded-3xl border border-[#ADE8F4] bg-[#F7FBFE] p-6 shadow-[0_12px_36px_rgba(3,4,94,0.06)] sm:p-8">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#ADE8F4]/70 pb-4">
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-[#0077B6]">
-                    Pauta de calificación (1 a 5)
-                  </p>
-                  <p className="text-base font-bold text-[#03045E]">
-                    Los 5 criterios que evalúa cada ciclista
+        <div className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          {EVALUATION_DIMENSIONS.map((dim, idx) => {
+            const media = DIMENSION_IMAGES[dim.key] ?? {
+              src: "/images/eval-trabajo.jpg",
+              alt: dim.label,
+            };
+
+            return (
+              <article
+                key={dim.key}
+                className="group relative flex min-h-[320px] flex-col justify-between overflow-hidden rounded-3xl bg-[#023E8A] p-5 text-white"
+              >
+                <Image
+                  src={media.src}
+                  alt={media.alt}
+                  fill
+                  sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 20vw"
+                  className="object-cover transition-transform duration-500 group-hover:scale-105"
+                />
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/20"
+                />
+
+                <span className="relative z-10 text-xs font-bold tracking-widest text-white/85">
+                  0{idx + 1}
+                </span>
+
+                <div className="relative z-10 space-y-1.5">
+                  <h3 className="text-lg font-bold leading-snug text-white">
+                    {dim.label}
+                  </h3>
+                  <p className="text-xs leading-relaxed text-white/85">
+                    {dim.description}
                   </p>
                 </div>
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#03045E] px-3 py-1 text-xs font-semibold text-white">
-                  <Star className="h-3.5 w-3.5 fill-[#48CAE4] text-[#48CAE4]" aria-hidden="true" />
-                  Escala 1 a 5
-                </span>
-              </div>
-
-              <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {EVALUATION_DIMENSIONS.map((dim, idx) => (
-                  <div
-                    key={dim.key}
-                    className="rounded-2xl border border-[#ADE8F4]/80 bg-white p-4"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-[#0077B6]">0{idx + 1}</span>
-                      <div className="flex gap-1" aria-hidden="true">
-                        {[1, 2, 3, 4, 5].map((n) => (
-                          <span
-                            key={n}
-                            className="inline-flex h-5 w-5 items-center justify-center rounded border border-[#ADE8F4] bg-[#F7FBFE] text-[10px] font-bold text-[#023E8A]"
-                          >
-                            {n}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                    <h3 className="mt-2 text-sm font-bold text-[#03045E]">{dim.label}</h3>
-                    <p className="mt-1 text-xs leading-relaxed text-[#4A5872]">
-                      {dim.description}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
+              </article>
+            );
+          })}
         </div>
       </div>
     </section>

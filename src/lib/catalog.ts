@@ -396,6 +396,28 @@ export const SAMPLE_WORKSHOPS: SampleWorkshop[] = [
   },
 ];
 
+export const BIKE_BRANDS = [
+  "Specialized",
+  "Trek",
+  "Giant",
+  "Scott",
+  "Cannondale",
+  "Oxford",
+  "Otra",
+] as const;
+
+export const BRAKE_LABELS: Record<string, string> = {
+  mecanico: "Mecánicos",
+  hidraulico: "Hidráulicos",
+  no_se: "No sé · lo completa el taller",
+};
+
+export const DRIVETRAIN_LABELS: Record<string, string> = {
+  mecanica: "Mecánica",
+  electronica: "Electrónica",
+  no_se: "No sé · lo completa el taller",
+};
+
 export function formatClp(amount: number): string {
   return new Intl.NumberFormat("es-CL", {
     style: "currency",

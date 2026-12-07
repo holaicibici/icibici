@@ -1,30 +1,44 @@
+import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, CircleDot, Cog, Disc3, Gauge, Wrench } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { SERVICE_GROUPS } from "@/lib/catalog";
-import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-const CATEGORY_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
-  mantencion: Wrench,
-  frenos: Disc3,
-  transmision: Cog,
-  "ruedas-y-neumaticos": CircleDot,
-  suspension: Gauge,
+const CATEGORY_IMAGES: Record<string, { src: string; alt: string }> = {
+  mantencion: {
+    src: "/images/eval-respuesta.jpg",
+    alt: "Mecánico revisando una bicicleta en taller",
+  },
+  frenos: {
+    src: "/images/eval-confianza.jpg",
+    alt: "Ajuste de freno de disco y rueda en taller",
+  },
+  transmision: {
+    src: "/images/eval-trabajo.jpg",
+    alt: "Calibración de transmisión y cadena de bicicleta",
+  },
+  "ruedas-y-neumaticos": {
+    src: "/images/man-cyclist.jpg",
+    alt: "Ciclistas de ruta rodando en carretera",
+  },
+  suspension: {
+    src: "/images/athlete-cycling.jpg",
+    alt: "Ciclistas entrenando en ruta de montaña",
+  },
 };
 
 export function ServicesCatalogSection() {
   return (
-    <section id="servicios" className="bg-[#F7FBFE] py-16 sm:py-24 border-y border-[#E6EFF6]">
+    <section id="servicios" className="border-y border-[#E6EFF6] bg-[#F7FBFE] py-20 sm:py-28">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
-          <div className="max-w-2xl space-y-3">
-            <Badge variant="ice">Catálogo estandarizado</Badge>
-            <h2 className="text-3xl font-bold tracking-tight text-[#03045E] sm:text-4xl">
-              Servicios con tarifas comparables en todos los talleres
+          <div className="max-w-xl space-y-2">
+            <h2 className="text-3xl font-extrabold tracking-tight text-[#023E8A] sm:text-4xl">
+              Catálogo de servicios
             </h2>
             <p className="text-base text-[#4A5872]">
-              Todos los talleres publican sus valores con IVA incluido sobre el mismo catálogo de servicios.
+              Tarifas comparables con IVA incluido en todos los talleres.
             </p>
           </div>
 
@@ -32,44 +46,53 @@ export function ServicesCatalogSection() {
             href="/buscar"
             className={cn(buttonVariants({ variant: "primary", size: "lg" }), "shrink-0")}
           >
-            Buscar un servicio en mi comuna
+            Buscar en mi comuna
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </div>
 
-        <div className="mt-10 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
           {SERVICE_GROUPS.map((group) => {
-            const Icon = CATEGORY_ICONS[group.slug] ?? Wrench;
+            const media = CATEGORY_IMAGES[group.slug] ?? {
+              src: "/images/eval-trabajo.jpg",
+              alt: group.category,
+            };
+
             return (
               <div
                 key={group.slug}
-                className="flex flex-col justify-between rounded-2xl border border-[#ADE8F4] bg-white p-6 shadow-[0_6px_24px_rgba(3,4,94,0.04)]"
+                className="group flex flex-col overflow-hidden rounded-3xl border border-[#E6EFF6] bg-white transition-shadow duration-200 hover:shadow-[0_14px_34px_rgba(2,62,138,0.08)]"
               >
-                <div>
-                  <div className="flex items-center gap-3">
-                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#CAF0F8] text-[#03045E]">
-                      <Icon className="h-5 w-5" aria-hidden="true" />
-                    </span>
-                    <h3 className="text-lg font-bold text-[#03045E]">{group.category}</h3>
-                  </div>
+                <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#CAF0F8]">
+                  <Image
+                    src={media.src}
+                    alt={media.alt}
+                    fill
+                    sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                    className="object-cover transition-transform duration-500 group-hover:scale-105"
+                  />
+                </div>
 
-                  <ul className="mt-5 space-y-2.5">
+                <div className="flex flex-1 flex-col p-6">
+                  <h3 className="text-xl font-bold text-[#023E8A]">{group.category}</h3>
+
+                  <ul className="mt-4 space-y-1.5">
                     {group.services.map((service) => (
                       <li key={service.slug}>
                         <Link
                           href={`/buscar?servicio=${service.slug}`}
-                          className="group flex items-center justify-between gap-3 rounded-xl border border-transparent bg-[#F7FBFE] px-3.5 py-2.5 transition-all hover:border-[#90E0EF] hover:bg-[#CAF0F8]/35"
+                          className="group/link flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 transition-colors duration-200 hover:bg-[#F7FBFE]"
                         >
                           <div className="min-w-0">
-                            <p className="text-sm font-semibold text-[#0B132B] group-hover:text-[#03045E]">
+                            <p className="text-sm font-semibold text-[#0B132B] group-hover/link:text-[#023E8A]">
                               {service.label}
                             </p>
                             <p className="text-xs text-[#4A5872]">
-                              Entrega habitual: {service.estimatedDeliveryDefault}
+                              {service.estimatedDeliveryDefault}
                             </p>
                           </div>
                           <ArrowRight
-                            className="h-4 w-4 shrink-0 text-[#0077B6] transition-transform group-hover:translate-x-0.5"
+                            className="h-4 w-4 shrink-0 text-[#0077B6] transition-transform duration-200 group-hover/link:translate-x-0.5"
                             aria-hidden="true"
                           />
                         </Link>

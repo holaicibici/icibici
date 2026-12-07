@@ -13,7 +13,7 @@ export default function TerminosPage() {
         <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 space-y-8">
           <Link
             href="/"
-            className="inline-flex items-center gap-2 text-sm font-semibold text-[#0077B6] hover:text-[#03045E]"
+            className="inline-flex items-center gap-2 text-sm font-semibold text-[#0077B6] hover:text-[#023E8A]"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             Volver al inicio
@@ -22,7 +22,7 @@ export default function TerminosPage() {
           <div className="rounded-3xl border border-[#ADE8F4] bg-white p-7 shadow-[0_12px_36px_rgba(3,4,94,0.05)] sm:p-10 space-y-6">
             <div className="space-y-2 border-b border-[#E6EFF6] pb-6">
               <Badge variant="ice">Respaldo y condiciones</Badge>
-              <h1 className="text-3xl font-extrabold text-[#03045E]">
+              <h1 className="text-3xl font-extrabold text-[#023E8A]">
                 Términos y condiciones de reserva
               </h1>
               <p className="text-sm text-[#4A5872]">
@@ -31,7 +31,7 @@ export default function TerminosPage() {
             </div>
 
             <section className="space-y-2">
-              <h2 className="text-lg font-bold text-[#03045E]">
+              <h2 className="text-lg font-bold text-[#023E8A]">
                 1. Tarifas fijas y trabajos adicionales
               </h2>
               <p className="text-sm leading-relaxed text-[#4A5872]">
@@ -40,7 +40,7 @@ export default function TerminosPage() {
             </section>
 
             <section id="politica-cancelacion" className="space-y-2 scroll-mt-24">
-              <h2 className="text-lg font-bold text-[#03045E]">
+              <h2 className="text-lg font-bold text-[#023E8A]">
                 2. Política de reagendamiento y cancelación
               </h2>
               <ul className="list-disc space-y-2 pl-5 text-sm leading-relaxed text-[#4A5872]">
@@ -60,7 +60,7 @@ export default function TerminosPage() {
             </section>
 
             <section className="space-y-2">
-              <h2 className="text-lg font-bold text-[#03045E]">
+              <h2 className="text-lg font-bold text-[#023E8A]">
                 3. Entrega validada con código QR y uso de datos
               </h2>
               <p className="text-sm leading-relaxed text-[#4A5872]">

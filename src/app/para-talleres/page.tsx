@@ -43,14 +43,14 @@ export default function ParaTalleresPage() {
           <div>
             <Link
               href="/"
-              className="inline-flex items-center gap-2 text-sm font-semibold text-[#0077B6] hover:text-[#03045E]"
+              className="inline-flex items-center gap-2 text-sm font-semibold text-[#0077B6] hover:text-[#023E8A]"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               ¿Eres ciclista? Volver al inicio
             </Link>
           </div>
 
-          <div className="rounded-3xl bg-gradient-to-br from-[#03045E] to-[#023E8A] p-8 text-white shadow-xl sm:p-12">
+          <div className="rounded-3xl bg-gradient-to-br from-[#023E8A] to-[#023E8A] p-8 text-white shadow-xl sm:p-12">
             <Badge variant="cyan">icibici Talleres · Próxima apertura en Fase 4</Badge>
             <h1 className="mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl">
               Inscribe tu taller en icibici
@@ -68,10 +68,10 @@ export default function ParaTalleresPage() {
                   key={item.title}
                   className="rounded-2xl border border-[#ADE8F4] bg-white p-6 shadow-[0_6px_24px_rgba(3,4,94,0.04)]"
                 >
-                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#CAF0F8] text-[#03045E]">
+                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#CAF0F8] text-[#023E8A]">
                     <Icon className="h-5 w-5" aria-hidden="true" />
                   </span>
-                  <h2 className="mt-4 text-lg font-bold text-[#03045E]">{item.title}</h2>
+                  <h2 className="mt-4 text-lg font-bold text-[#023E8A]">{item.title}</h2>
                   <p className="mt-1.5 text-sm leading-relaxed text-[#4A5872]">
                     {item.description}
                   </p>

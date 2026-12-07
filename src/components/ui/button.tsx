@@ -8,17 +8,17 @@ const buttonVariants = cva(
     variants: {
       variant: {
         primary:
-          "bg-[#03045E] text-white shadow-sm hover:bg-[#023E8A] active:scale-[0.99]",
+          "bg-[#023E8A] text-white shadow-sm hover:bg-[#0077B6] active:scale-[0.99]",
         secondary:
           "bg-[#0077B6] text-white shadow-sm hover:bg-[#0096C7] active:scale-[0.99]",
         accent:
-          "bg-[#00B4D8] text-[#03045E] hover:bg-[#48CAE4] active:scale-[0.99]",
+          "bg-[#00B4D8] text-[#023E8A] hover:bg-[#48CAE4] active:scale-[0.99]",
         outline:
-          "border border-[#90E0EF] bg-white text-[#03045E] hover:border-[#0077B6] hover:bg-[#CAF0F8]/35",
+          "border border-[#90E0EF] bg-white text-[#023E8A] hover:border-[#0077B6] hover:bg-[#CAF0F8]/35",
         ghost:
-          "text-[#03045E] hover:bg-[#CAF0F8]/50",
+          "text-[#023E8A] hover:bg-[#CAF0F8]/50",
         white:
-          "bg-white text-[#03045E] shadow-sm hover:bg-[#CAF0F8] active:scale-[0.99]",
+          "bg-white text-[#023E8A] shadow-sm hover:bg-[#CAF0F8] active:scale-[0.99]",
       },
       size: {
         sm: "h-9 px-4 text-xs",
