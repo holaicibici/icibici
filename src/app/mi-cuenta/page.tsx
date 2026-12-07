@@ -64,11 +64,10 @@ async function MiCuentaContent() {
     <div className="space-y-8">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div className="space-y-1.5">
-          <Badge variant="ice">Mi cuenta</Badge>
-          <h1 className="text-3xl font-extrabold tracking-tight text-[#023E8A]">
+          <h1 className="text-3xl font-extrabold tracking-tight text-[#023E8A] sm:text-4xl">
             Hola, {displayName}
           </h1>
-          <p className="text-sm text-[#4A5872]">
+          <p className="text-sm text-[#4A5872] sm:text-base">
             Agenda una mantención, revisa tus bicicletas guardadas o consulta tus reservas.
           </p>
         </div>
@@ -132,10 +131,14 @@ async function MiCuentaContent() {
       )}
 
       {/* Summary cards */}
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+      <section aria-labelledby="accesos-rapidos-heading">
+        <h2 id="accesos-rapidos-heading" className="sr-only">
+          Accesos rápidos
+        </h2>
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
         <Link
           href="/mi-perfil?tab=bicicletas"
-          className="group rounded-2xl border border-[#ADE8F4] bg-white p-6 shadow-[0_6px_24px_rgba(3,4,94,0.04)] transition-all hover:border-[#0077B6]"
+          className="group rounded-3xl border border-[#ADE8F4] bg-white p-7 shadow-[0_6px_24px_rgba(2,62,138,0.04)] transition-all hover:border-[#0077B6]"
         >
           <div className="flex items-center justify-between">
             <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#CAF0F8] text-[#023E8A]">
@@ -164,7 +167,7 @@ async function MiCuentaContent() {
 
         <Link
           href="/mi-perfil?tab=reservas"
-          className="group rounded-2xl border border-[#ADE8F4] bg-white p-6 shadow-[0_6px_24px_rgba(3,4,94,0.04)] transition-all hover:border-[#0077B6]"
+          className="group rounded-3xl border border-[#ADE8F4] bg-white p-7 shadow-[0_6px_24px_rgba(2,62,138,0.04)] transition-all hover:border-[#0077B6]"
         >
           <div className="flex items-center justify-between">
             <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#CAF0F8] text-[#023E8A]">
@@ -183,7 +186,7 @@ async function MiCuentaContent() {
 
         <Link
           href="/mi-perfil?tab=historial"
-          className="group rounded-2xl border border-[#ADE8F4] bg-white p-6 shadow-[0_6px_24px_rgba(3,4,94,0.04)] transition-all hover:border-[#0077B6]"
+          className="group rounded-3xl border border-[#ADE8F4] bg-white p-7 shadow-[0_6px_24px_rgba(2,62,138,0.04)] transition-all hover:border-[#0077B6]"
         >
           <div className="flex items-center justify-between">
             <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#CAF0F8] text-[#023E8A]">
@@ -199,7 +202,8 @@ async function MiCuentaContent() {
             Consulta atenciones anteriores, notas del mecánico y evaluaciones enviadas.
           </p>
         </Link>
-      </div>
+        </div>
+      </section>
     </div>
   );
 }
@@ -209,7 +213,7 @@ export default function MiCuentaPage() {
     <div className="flex min-h-screen flex-col bg-[#F7FBFE]">
       <Navbar />
       <main className="flex-1 py-10 sm:py-14">
-        <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <Suspense
             fallback={
               <div className="rounded-3xl border border-[#ADE8F4] bg-white p-8 text-sm text-[#4A5872]">

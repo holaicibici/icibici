@@ -85,7 +85,7 @@ export default function MiPerfilPage({ searchParams }: MiPerfilPageProps) {
     <div className="flex min-h-screen flex-col bg-[#F7FBFE]">
       <Navbar />
       <main className="flex-1 py-10 sm:py-14">
-        <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <Suspense
             fallback={
               <div className="rounded-3xl border border-[#ADE8F4] bg-white p-8 text-sm text-[#4A5872]">

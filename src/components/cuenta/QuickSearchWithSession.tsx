@@ -51,10 +51,10 @@ export function QuickSearchWithSession({
   return (
     <form
       onSubmit={handleSubmit}
-      className="rounded-3xl border border-[#ADE8F4] bg-white p-5 shadow-[0_14px_40px_rgba(3,4,94,0.06)] sm:p-6"
+      className="rounded-3xl border border-[#ADE8F4] bg-white p-6 shadow-[0_14px_40px_rgba(2,62,138,0.06)] sm:p-8"
     >
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-bold text-[#023E8A]">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-bold text-[#023E8A] sm:text-xl">
           ¿Qué servicio necesitas agendar hoy?
         </h2>
         <Link
@@ -66,7 +66,7 @@ export function QuickSearchWithSession({
         </Link>
       </div>
 
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3 sm:items-end">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3 lg:grid-cols-[1fr_1.2fr_1fr_auto] lg:items-end">
         <div className="flex flex-col gap-1.5">
           <label
             htmlFor="acct-servicio"
@@ -161,31 +161,25 @@ export function QuickSearchWithSession({
             ))}
           </select>
         </div>
-      </div>
 
-      <div className="mt-4 flex flex-col items-stretch justify-between gap-3 border-t border-[#E6EFF6] pt-4 sm:flex-row sm:items-center">
-        {bikes.length === 0 ? (
-          <p className="text-xs text-[#4A5872]">
-            ¿Aún no registras tu bicicleta?{" "}
-            <Link
-              href="/mi-perfil?tab=bicicletas"
-              className="font-bold text-[#0077B6] underline"
-            >
-              Agrégala aquí
-            </Link>{" "}
-            para no volver a ingresarla al reservar.
-          </p>
-        ) : (
-          <p className="text-xs text-[#4A5872]">
-            Filtraremos talleres compatibles con tu bicicleta seleccionada.
-          </p>
-        )}
-
-        <Button type="submit" size="lg" className="shrink-0">
+        <Button type="submit" size="lg" className="h-12 w-full shrink-0 px-6 lg:w-auto">
           <Search className="h-4 w-4" aria-hidden="true" />
           Ver talleres disponibles
         </Button>
       </div>
+
+      {bikes.length === 0 && (
+        <p className="mt-4 border-t border-[#E6EFF6] pt-4 text-xs text-[#4A5872]">
+          ¿Aún no registras tu bicicleta?{" "}
+          <Link
+            href="/mi-perfil?tab=bicicletas"
+            className="font-bold text-[#0077B6] underline"
+          >
+            Agrégala aquí
+          </Link>{" "}
+          para no volver a ingresarla al reservar.
+        </p>
+      )}
     </form>
   );
 }

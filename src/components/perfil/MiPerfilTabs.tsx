@@ -112,6 +112,43 @@ function BikeFormModal({
     saveBikeAction,
     initialBikeState
   );
+  const dialogRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    const firstFocusable = dialogRef.current?.querySelector<HTMLElement>(
+      "select, input, button, [tabindex]:not([tabindex='-1'])"
+    );
+    firstFocusable?.focus();
+
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        onClose();
+        return;
+      }
+      if (e.key === "Tab" && dialogRef.current) {
+        const focusables = dialogRef.current.querySelectorAll<HTMLElement>(
+          "select, input, button, a[href], textarea, [tabindex]:not([tabindex='-1'])"
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      previouslyFocused?.focus();
+    };
+  }, [onClose]);
 
   React.useEffect(() => {
     if (state.success) {
@@ -125,21 +162,24 @@ function BikeFormModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="bike-modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#023E8A]/55 p-4 backdrop-blur-sm"
     >
-      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-[#ADE8F4] bg-white p-6 shadow-2xl sm:p-8">
+      <div
+        ref={dialogRef}
+        className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-[#ADE8F4] bg-white p-6 shadow-2xl sm:p-8"
+      >
         <div className="flex items-start justify-between gap-4">
-          <div>
-            <Badge variant="ice">Ficha técnica</Badge>
-            <h2 id="bike-modal-title" className="mt-2 text-xl font-extrabold text-[#023E8A]">
-              {bike ? "Editar bicicleta" : "Agregar bicicleta"}
-            </h2>
-          </div>
+          <h2 id="bike-modal-title" className="text-xl font-extrabold text-[#023E8A]">
+            {bike ? "Editar bicicleta" : "Agregar bicicleta"}
+          </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Cerrar ventana"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#ADE8F4] text-[#4A5872] hover:bg-[#CAF0F8]/50 hover:text-[#023E8A] cursor-pointer"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#ADE8F4] text-[#4A5872] transition-colors hover:bg-[#CAF0F8]/50 hover:text-[#023E8A] cursor-pointer"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -391,11 +431,10 @@ export function MiPerfilTabs({
       {/* Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div className="space-y-1.5">
-          <Badge variant="ice">Perfil del ciclista</Badge>
-          <h1 className="text-3xl font-extrabold tracking-tight text-[#023E8A]">
+          <h1 className="text-3xl font-extrabold tracking-tight text-[#023E8A] sm:text-4xl">
             Mi perfil
           </h1>
-          <p className="text-sm text-[#4A5872]">
+          <p className="text-sm text-[#4A5872] sm:text-base">
             Administra tus reservas, bicicletas, historial técnico y datos de contacto.
           </p>
         </div>
@@ -412,20 +451,39 @@ export function MiPerfilTabs({
       <div
         role="tablist"
         aria-label="Secciones de mi perfil"
-        className="flex flex-wrap gap-2 rounded-2xl border border-[#ADE8F4] bg-white p-1.5 shadow-[0_6px_24px_rgba(3,4,94,0.04)]"
+        className="flex flex-wrap gap-2 rounded-2xl border border-[#ADE8F4] bg-white p-1.5 shadow-[0_6px_24px_rgba(2,62,138,0.04)]"
       >
-        {TAB_DEFINITIONS.map((tab) => {
+        {TAB_DEFINITIONS.map((tab, index) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.key;
           return (
             <button
               key={tab.key}
+              id={`tab-${tab.key}`}
               type="button"
               role="tab"
               aria-selected={isActive}
+              aria-controls={`panel-${tab.key}`}
+              tabIndex={isActive ? 0 : -1}
               onClick={() => switchTab(tab.key)}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowRight") {
+                  e.preventDefault();
+                  const next = TAB_DEFINITIONS[(index + 1) % TAB_DEFINITIONS.length];
+                  switchTab(next.key);
+                  document.getElementById(`tab-${next.key}`)?.focus();
+                } else if (e.key === "ArrowLeft") {
+                  e.preventDefault();
+                  const prev =
+                    TAB_DEFINITIONS[
+                      (index - 1 + TAB_DEFINITIONS.length) % TAB_DEFINITIONS.length
+                    ];
+                  switchTab(prev.key);
+                  document.getElementById(`tab-${prev.key}`)?.focus();
+                }
+              }}
               className={cn(
-                "inline-flex flex-1 min-w-[130px] items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all cursor-pointer",
+                "inline-flex min-h-[44px] flex-1 min-w-[130px] items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors duration-200 cursor-pointer",
                 isActive
                   ? "bg-[#023E8A] text-white shadow-sm"
                   : "text-[#4A5872] hover:bg-[#CAF0F8]/50 hover:text-[#023E8A]"
@@ -440,7 +498,12 @@ export function MiPerfilTabs({
 
       {/* TAB 1: Mis reservas (PF3) */}
       {activeTab === "reservas" && (
-        <section className="rounded-3xl border border-[#ADE8F4] bg-white p-8 text-center shadow-[0_10px_30px_rgba(3,4,94,0.05)] space-y-4">
+        <section
+          id="panel-reservas"
+          role="tabpanel"
+          aria-labelledby="tab-reservas"
+          className="rounded-3xl border border-[#ADE8F4] bg-white p-8 text-center shadow-[0_10px_30px_rgba(2,62,138,0.05)] space-y-4"
+        >
           <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#CAF0F8] text-[#023E8A]">
             <CalendarCheck className="h-6 w-6" aria-hidden="true" />
           </div>
@@ -464,7 +527,12 @@ export function MiPerfilTabs({
 
       {/* TAB 2: Mis bicicletas (PF5 + PF2 + A4 + Q14 + M5) */}
       {activeTab === "bicicletas" && (
-        <section className="space-y-5">
+        <section
+          id="panel-bicicletas"
+          role="tabpanel"
+          aria-labelledby="tab-bicicletas"
+          className="space-y-5"
+        >
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <h2 className="text-xl font-bold text-[#023E8A]">
@@ -525,7 +593,7 @@ export function MiPerfilTabs({
               </Button>
             </div>
           ) : (
-            <div className="space-y-4">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
               {activeBikes.map((bike) => {
                 const bikeTypeLabel =
                   BIKE_TYPES.find((t) => t.slug === bike.bike_type_slug)?.label ??
@@ -542,72 +610,75 @@ export function MiPerfilTabs({
                 return (
                   <article
                     key={bike.id}
-                    className="rounded-3xl border border-[#ADE8F4] bg-white p-6 shadow-[0_8px_24px_rgba(3,4,94,0.05)] space-y-4"
+                    className="flex flex-col justify-between gap-5 rounded-3xl border border-[#ADE8F4] bg-white p-6 shadow-[0_8px_24px_rgba(2,62,138,0.05)]"
                   >
-                    <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-                      <div className="space-y-1.5">
-                        <div className="flex flex-wrap items-center gap-2">
+                    <div className="space-y-4">
+                      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+                        <div className="min-w-0 space-y-1.5">
                           <h3 className="text-xl font-bold text-[#023E8A]">
                             {bike.nickname
                               ? `${bike.nickname} (${bike.brand})`
                               : `${bike.brand}${bike.model ? ` ${bike.model}` : ""}`}
                           </h3>
-                          <Badge variant="ice">{bikeTypeLabel}</Badge>
-                          {urgentCount > 0 ? (
-                            <Badge variant="danger">
-                              {urgentCount} componente por cambiar
-                            </Badge>
-                          ) : soonCount > 0 ? (
-                            <Badge variant="warning">
-                              {soonCount} por revisar pronto
-                            </Badge>
-                          ) : statuses.length > 0 ? (
-                            <Badge variant="success">Componentes al día</Badge>
-                          ) : (
-                            <Badge variant="outline">Sin revisión todavía</Badge>
-                          )}
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-xs text-[#4A5872]">
+                              {bike.model ? `Modelo ${bike.model}` : "Modelo por confirmar en taller"}
+                            </span>
+                            {urgentCount > 0 ? (
+                              <Badge variant="danger">
+                                {urgentCount} componente por cambiar
+                              </Badge>
+                            ) : soonCount > 0 ? (
+                              <Badge variant="warning">
+                                {soonCount} por revisar pronto
+                              </Badge>
+                            ) : statuses.length > 0 ? (
+                              <Badge variant="success">Componentes al día</Badge>
+                            ) : (
+                              <Badge variant="outline">Sin revisión todavía</Badge>
+                            )}
+                          </div>
                         </div>
-                        <p className="text-xs text-[#4A5872]">
-                          {bike.model ? `Modelo ${bike.model}` : "Modelo por confirmar en taller"}
-                        </p>
+
+                        <Link
+                          href={`/buscar?tipo=${bike.bike_type_slug}&comuna=${defaultCommune}&bici=${bike.id}`}
+                          className={cn(buttonVariants({ variant: "primary", size: "md" }), "shrink-0")}
+                        >
+                          Agendar
+                        </Link>
                       </div>
 
-                      <Link
-                        href={`/buscar?tipo=${bike.bike_type_slug}&comuna=${defaultCommune}&bici=${bike.id}`}
-                        className={cn(buttonVariants({ variant: "primary", size: "md" }), "shrink-0")}
-                      >
-                        Agendar
-                      </Link>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                      <div className="rounded-xl bg-[#F7FBFE] px-3.5 py-2.5">
-                        <p className="text-[11px] font-semibold text-[#4A5872]">Tipo</p>
-                        <p className="text-sm font-bold text-[#023E8A]">{bikeTypeLabel}</p>
-                      </div>
-                      <div className="rounded-xl bg-[#F7FBFE] px-3.5 py-2.5">
-                        <p className="text-[11px] font-semibold text-[#4A5872]">Frenos</p>
-                        <p className="text-sm font-bold text-[#023E8A]">
-                          {BRAKE_LABELS[bike.brake_type] ?? bike.brake_type}
-                        </p>
-                      </div>
-                      <div className="rounded-xl bg-[#F7FBFE] px-3.5 py-2.5">
-                        <p className="text-[11px] font-semibold text-[#4A5872]">Transmisión</p>
-                        <p className="text-sm font-bold text-[#023E8A]">
-                          {DRIVETRAIN_LABELS[bike.drivetrain_type] ?? bike.drivetrain_type}
-                        </p>
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        <div className="rounded-xl bg-[#F7FBFE] px-3.5 py-2.5">
+                          <p className="text-[11px] font-semibold text-[#4A5872]">Tipo</p>
+                          <p className="text-sm font-bold text-[#023E8A]">{bikeTypeLabel}</p>
+                        </div>
+                        <div className="rounded-xl bg-[#F7FBFE] px-3.5 py-2.5">
+                          <p className="text-[11px] font-semibold text-[#4A5872]">Frenos</p>
+                          <p className="text-sm font-bold text-[#023E8A]">
+                            {BRAKE_LABELS[bike.brake_type] ?? bike.brake_type}
+                          </p>
+                        </div>
+                        <div className="rounded-xl bg-[#F7FBFE] px-3.5 py-2.5">
+                          <p className="text-[11px] font-semibold text-[#4A5872]">Transmisión</p>
+                          <p className="text-sm font-bold text-[#023E8A]">
+                            {DRIVETRAIN_LABELS[bike.drivetrain_type] ?? bike.drivetrain_type}
+                          </p>
+                        </div>
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 border-t border-[#E6EFF6] pt-4">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() =>
-                          setExpandedBikeId(isExpanded ? null : bike.id)
-                        }
-                      >
+                    <div className="space-y-4">
+                      <div className="flex flex-wrap items-center gap-2 border-t border-[#E6EFF6] pt-4">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          aria-expanded={isExpanded}
+                          onClick={() =>
+                            setExpandedBikeId(isExpanded ? null : bike.id)
+                          }
+                        >
                         <ChevronDown
                           className={cn(
                             "h-3.5 w-3.5 transition-transform",
@@ -690,6 +761,7 @@ export function MiPerfilTabs({
                         )}
                       </div>
                     )}
+                    </div>
                   </article>
                 );
               })}
@@ -744,7 +816,12 @@ export function MiPerfilTabs({
 
       {/* TAB 3: Historial (PF4) */}
       {activeTab === "historial" && (
-        <section className="rounded-3xl border border-[#ADE8F4] bg-white p-6 shadow-[0_10px_30px_rgba(3,4,94,0.05)] sm:p-8 space-y-5">
+        <section
+          id="panel-historial"
+          role="tabpanel"
+          aria-labelledby="tab-historial"
+          className="rounded-3xl border border-[#ADE8F4] bg-white p-6 shadow-[0_10px_30px_rgba(2,62,138,0.05)] sm:p-8 space-y-5"
+        >
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <h2 className="text-xl font-bold text-[#023E8A]">
@@ -800,7 +877,12 @@ export function MiPerfilTabs({
 
       {/* TAB 4: Mis datos (PF1 + C6) */}
       {activeTab === "datos" && (
-        <section className="rounded-3xl border border-[#ADE8F4] bg-white p-6 shadow-[0_10px_30px_rgba(3,4,94,0.05)] sm:p-8 space-y-6">
+        <section
+          id="panel-datos"
+          role="tabpanel"
+          aria-labelledby="tab-datos"
+          className="rounded-3xl border border-[#ADE8F4] bg-white p-6 shadow-[0_10px_30px_rgba(2,62,138,0.05)] sm:p-10 space-y-6"
+        >
           <div>
             <h2 className="text-xl font-bold text-[#023E8A]">
               Mis datos personales
