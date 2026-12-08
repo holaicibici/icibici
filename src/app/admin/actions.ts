@@ -2,6 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import {
+  sendBookingCancelledEmail,
+  sendWorkshopDecisionEmail,
+} from "@/lib/email/resend";
 
 function revalidateAdminSurfaces() {
   revalidatePath("/admin");
@@ -27,6 +31,26 @@ export async function adminReviewWorkshopAction(input: {
     return {
       error: error.message || "No pudimos actualizar el estado del taller.",
     };
+  }
+
+  const [{ data: wsRow }, { data: adminUsers }] = await Promise.all([
+    supabase
+      .from("workshops")
+      .select("name, owner_id")
+      .eq("id", input.workshopId)
+      .maybeSingle(),
+    supabase.rpc("admin_list_users"),
+  ]);
+
+  if (wsRow?.owner_id) {
+    const owner = (adminUsers ?? []).find((u) => u.id === wsRow.owner_id);
+    if (owner?.email) {
+      await sendWorkshopDecisionEmail(owner.email, {
+        workshopName: wsRow.name,
+        decision: input.decision,
+        reason: input.reason?.trim() || null,
+      });
+    }
   }
 
   revalidateAdminSurfaces();
@@ -124,6 +148,29 @@ export async function adminInterveneBookingAction(input: {
     return {
       error: error.message || "No pudimos intervenir la reserva.",
     };
+  }
+
+  if (input.action === "force_cancel_refund") {
+    const { data: bookingRow } = await supabase
+      .from("bookings")
+      .select("booking_code, customer_name, customer_email, service_label, workshops(name)")
+      .eq("id", input.bookingId)
+      .maybeSingle();
+
+    if (bookingRow?.customer_email) {
+      const ws = Array.isArray(bookingRow.workshops)
+        ? bookingRow.workshops[0]
+        : bookingRow.workshops;
+      await sendBookingCancelledEmail(bookingRow.customer_email, {
+        customerName: bookingRow.customer_name,
+        bookingCode: bookingRow.booking_code,
+        workshopName: ws?.name ?? "Taller icibici",
+        serviceLabel: bookingRow.service_label,
+        refundPct: 100,
+        cancelledBy: "admin",
+        reason: input.reason?.trim() || null,
+      });
+    }
   }
 
   revalidateAdminSurfaces();

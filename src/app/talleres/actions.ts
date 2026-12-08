@@ -2,6 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import {
+  sendBikeReadyQrEmail,
+  sendBookingCancelledEmail,
+  sendPickupReviewInviteEmail,
+} from "@/lib/email/resend";
 
 export async function workshopBookingStatusAction(input: {
   bookingId: number;
@@ -17,6 +22,28 @@ export async function workshopBookingStatusAction(input: {
     return {
       error: error.message || "No pudimos actualizar el estado de la reserva.",
     };
+  }
+
+  if (input.action === "cancel_by_workshop") {
+    const { data: bookingRow } = await supabase
+      .from("bookings")
+      .select("booking_code, customer_name, customer_email, service_label, workshops(name)")
+      .eq("id", input.bookingId)
+      .maybeSingle();
+
+    if (bookingRow?.customer_email) {
+      const ws = Array.isArray(bookingRow.workshops)
+        ? bookingRow.workshops[0]
+        : bookingRow.workshops;
+      await sendBookingCancelledEmail(bookingRow.customer_email, {
+        customerName: bookingRow.customer_name,
+        bookingCode: bookingRow.booking_code,
+        workshopName: ws?.name ?? "Taller icibici",
+        serviceLabel: bookingRow.service_label,
+        refundPct: 100,
+        cancelledBy: "taller",
+      });
+    }
   }
 
   revalidatePath("/talleres");
@@ -56,6 +83,36 @@ export async function closeBookingChecklistAction(input: {
   }
 
   const row = Array.isArray(data) ? data[0] : data;
+
+  const { data: bookingRow } = await supabase
+    .from("bookings")
+    .select(
+      "booking_code, guest_token, customer_name, customer_email, service_label, pickup_qr_code, workshops(name, address)"
+    )
+    .eq("id", input.bookingId)
+    .maybeSingle();
+
+  if (bookingRow?.customer_email && bookingRow.guest_token) {
+    const ws = Array.isArray(bookingRow.workshops)
+      ? bookingRow.workshops[0]
+      : bookingRow.workshops;
+    await sendBikeReadyQrEmail(bookingRow.customer_email, {
+      customerName: bookingRow.customer_name,
+      bookingCode: bookingRow.booking_code,
+      workshopName: ws?.name ?? "Taller icibici",
+      workshopAddress: ws?.address ?? "",
+      serviceLabel: bookingRow.service_label,
+      pickupQrCode: row?.pickup_qr_code ?? bookingRow.pickup_qr_code,
+      mechanicNotes: input.mechanicNotes || null,
+      items: input.items.map((i) => ({
+        component_label: i.component_label,
+        status: i.status,
+        note: i.note,
+      })),
+      guestToken: bookingRow.guest_token,
+    });
+  }
+
   revalidatePath("/talleres");
   revalidatePath("/mi-cuenta");
   revalidatePath("/mi-perfil");
@@ -87,6 +144,30 @@ export async function confirmPickupQrAction(input: {
   }
 
   const row = Array.isArray(data) ? data[0] : data;
+
+  if (row?.booking_id) {
+    const { data: bookingRow } = await supabase
+      .from("bookings")
+      .select(
+        "booking_code, guest_token, customer_name, customer_email, service_label, workshops(name)"
+      )
+      .eq("id", row.booking_id)
+      .maybeSingle();
+
+    if (bookingRow?.customer_email && bookingRow.guest_token) {
+      const ws = Array.isArray(bookingRow.workshops)
+        ? bookingRow.workshops[0]
+        : bookingRow.workshops;
+      await sendPickupReviewInviteEmail(bookingRow.customer_email, {
+        customerName: bookingRow.customer_name,
+        bookingCode: bookingRow.booking_code,
+        workshopName: ws?.name ?? "Taller icibici",
+        serviceLabel: bookingRow.service_label,
+        guestToken: bookingRow.guest_token,
+      });
+    }
+  }
+
   revalidatePath("/talleres");
   revalidatePath("/mi-cuenta");
   revalidatePath("/mi-perfil");

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { sendBookingCancelledEmail } from "@/lib/email/resend";
 
 export async function rescheduleBookingAction(input: {
   bookingId: number;
@@ -55,6 +56,24 @@ export async function cancelBookingAction(input: {
 
   const row = Array.isArray(data) ? data[0] : data;
   const refundPct = row?.refund_pct ?? 100;
+
+  const { data: bookingDetailRows } = await supabase.rpc("get_booking_by_token", {
+    p_token: input.guestToken,
+  });
+  const detail = Array.isArray(bookingDetailRows)
+    ? bookingDetailRows[0]
+    : bookingDetailRows;
+
+  if (detail?.customer_email) {
+    await sendBookingCancelledEmail(detail.customer_email, {
+      customerName: detail.customer_name,
+      bookingCode: detail.booking_code,
+      workshopName: detail.workshop_name,
+      serviceLabel: detail.service_label,
+      refundPct,
+      cancelledBy: "ciclista",
+    });
+  }
 
   revalidatePath(`/mi-reserva/${input.guestToken}`);
   revalidatePath("/mi-cuenta");

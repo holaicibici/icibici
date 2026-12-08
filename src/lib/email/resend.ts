@@ -1,0 +1,125 @@
+import { Resend } from "resend";
+import {
+  buildBikeReadyQrEmail,
+  buildBookingCancelledEmail,
+  buildBookingConfirmedEmail,
+  buildPickupReviewInviteEmail,
+  buildWorkshopDecisionEmail,
+  injectTestOverrideBanner,
+  type BikeReadyQrEmailInput,
+  type BookingCancelledEmailInput,
+  type BookingConfirmedEmailInput,
+  type PickupReviewInviteEmailInput,
+  type WorkshopDecisionEmailInput,
+} from "@/lib/email/templates";
+
+export interface SendEmailResult {
+  sent: boolean;
+  skipped?: boolean;
+  id?: string;
+  deliveredTo?: string;
+  error?: string;
+}
+
+export function getSiteBaseUrl(): string {
+  const raw =
+    process.env.NEXT_PUBLIC_SITE_URL?.trim() || "http://localhost:3000";
+  return raw.replace(/\/+$/, "");
+}
+
+export async function sendTransactionalEmail(input: {
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+}): Promise<SendEmailResult> {
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  if (!apiKey) {
+    console.warn("[icibici email] RESEND_API_KEY no configurada; envío omitido.");
+    return { sent: false, skipped: true };
+  }
+
+  const from =
+    process.env.RESEND_FROM_EMAIL?.trim() || "icibici <onboarding@resend.dev>";
+  const overrideTo = process.env.RESEND_OVERRIDE_TO?.trim();
+  const isOverridden = Boolean(overrideTo && overrideTo.toLowerCase() !== input.to.trim().toLowerCase());
+  const finalTo = overrideTo || input.to.trim();
+  const finalSubject = overrideTo ? `[PRUEBA] ${input.subject}` : input.subject;
+  const finalHtml = isOverridden
+    ? injectTestOverrideBanner(input.html, input.to.trim())
+    : input.html;
+  const finalText = isOverridden
+    ? `[MODO PRUEBA - Destinatario original: ${input.to.trim()}]\n\n${input.text}`
+    : input.text;
+
+  try {
+    const resend = new Resend(apiKey);
+    const { data, error } = await resend.emails.send({
+      from,
+      to: [finalTo],
+      subject: finalSubject,
+      html: finalHtml,
+      text: finalText,
+    });
+
+    if (error) {
+      console.error("[icibici email] Error Resend:", error);
+      return { sent: false, error: error.message || "Error enviando correo." };
+    }
+
+    return {
+      sent: true,
+      id: data?.id,
+      deliveredTo: finalTo,
+    };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Error inesperado en Resend.";
+    console.error("[icibici email] Excepción al enviar correo:", message);
+    return { sent: false, error: message };
+  }
+}
+
+export async function sendBookingConfirmedEmail(
+  to: string,
+  data: Omit<BookingConfirmedEmailInput, "manageUrl"> & { guestToken: string }
+): Promise<SendEmailResult> {
+  const manageUrl = `${getSiteBaseUrl()}/mi-reserva/${data.guestToken}`;
+  const msg = buildBookingConfirmedEmail({ ...data, manageUrl });
+  return sendTransactionalEmail({ to, ...msg });
+}
+
+export async function sendBikeReadyQrEmail(
+  to: string,
+  data: Omit<BikeReadyQrEmailInput, "manageUrl"> & { guestToken: string }
+): Promise<SendEmailResult> {
+  const manageUrl = `${getSiteBaseUrl()}/mi-reserva/${data.guestToken}`;
+  const msg = buildBikeReadyQrEmail({ ...data, manageUrl });
+  return sendTransactionalEmail({ to, ...msg });
+}
+
+export async function sendPickupReviewInviteEmail(
+  to: string,
+  data: Omit<PickupReviewInviteEmailInput, "reviewUrl"> & { guestToken: string }
+): Promise<SendEmailResult> {
+  const reviewUrl = `${getSiteBaseUrl()}/mi-reserva/${data.guestToken}`;
+  const msg = buildPickupReviewInviteEmail({ ...data, reviewUrl });
+  return sendTransactionalEmail({ to, ...msg });
+}
+
+export async function sendBookingCancelledEmail(
+  to: string,
+  data: Omit<BookingCancelledEmailInput, "searchUrl">
+): Promise<SendEmailResult> {
+  const searchUrl = `${getSiteBaseUrl()}/buscar`;
+  const msg = buildBookingCancelledEmail({ ...data, searchUrl });
+  return sendTransactionalEmail({ to, ...msg });
+}
+
+export async function sendWorkshopDecisionEmail(
+  to: string,
+  data: Omit<WorkshopDecisionEmailInput, "panelUrl">
+): Promise<SendEmailResult> {
+  const panelUrl = `${getSiteBaseUrl()}/talleres`;
+  const msg = buildWorkshopDecisionEmail({ ...data, panelUrl });
+  return sendTransactionalEmail({ to, ...msg });
+}

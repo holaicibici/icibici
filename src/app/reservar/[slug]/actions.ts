@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { sendBookingConfirmedEmail } from "@/lib/email/resend";
 
 export interface BookingActionState {
   error?: string;
@@ -147,6 +148,29 @@ export async function createBookingAction(
     return {
       error: "La reserva no generó código de seguimiento. Inténtalo nuevamente.",
     };
+  }
+
+  const { data: bookingDetailRows } = await supabase.rpc("get_booking_by_token", {
+    p_token: created.guest_token,
+  });
+  const detail = Array.isArray(bookingDetailRows)
+    ? bookingDetailRows[0]
+    : bookingDetailRows;
+
+  if (detail) {
+    await sendBookingConfirmedEmail(customerEmail, {
+      customerName,
+      bookingCode: detail.booking_code,
+      workshopName: detail.workshop_name,
+      workshopAddress: detail.workshop_address,
+      serviceLabel: detail.service_label,
+      scheduledDate: detail.scheduled_date,
+      scheduledTime: detail.scheduled_time,
+      priceClp: Number(detail.price_clp),
+      couponCode: couponCode || null,
+      pickupQrCode: detail.pickup_qr_code,
+      guestToken: created.guest_token,
+    });
   }
 
   revalidatePath("/mi-cuenta");
