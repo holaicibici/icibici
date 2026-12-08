@@ -169,7 +169,7 @@ export function Navbar() {
             <>
               {sessionUser.role === "admin" && (
                 <Link
-                  href="/admin/talleres"
+                  href="/admin"
                   className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "whitespace-nowrap shrink-0 text-sm text-[#0077B6]")}
                 >
                   Admin
@@ -275,7 +275,7 @@ export function Navbar() {
                 <div className="flex flex-col gap-2">
                   {sessionUser.role === "admin" && (
                     <Link
-                      href="/admin/talleres"
+                      href="/admin"
                       onClick={() => setMobileOpen(false)}
                       className={cn(buttonVariants({ variant: "secondary", size: "md" }), "w-full")}
                     >

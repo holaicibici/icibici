@@ -53,19 +53,30 @@ export async function signInAction(
   }
 
   let destination = nextPath;
-  if (!destination && authData.user) {
+  if (authData.user) {
     const { data: profile } = await supabase
       .from("profiles")
-      .select("role")
+      .select("role, is_suspended, suspended_reason")
       .eq("id", authData.user.id)
       .maybeSingle();
 
-    if (profile?.role === "admin") {
-      destination = "/admin/talleres";
-    } else if (profile?.role === "workshop") {
-      destination = "/talleres";
-    } else {
-      destination = "/mi-cuenta";
+    if (profile?.is_suspended) {
+      await supabase.auth.signOut();
+      return {
+        error: profile.suspended_reason
+          ? `Tu cuenta está suspendida: ${profile.suspended_reason}`
+          : "Tu cuenta está suspendida. Contáctanos si crees que es un error.",
+      };
+    }
+
+    if (!destination) {
+      if (profile?.role === "admin") {
+        destination = "/admin";
+      } else if (profile?.role === "workshop") {
+        destination = "/talleres";
+      } else {
+        destination = "/mi-cuenta";
+      }
     }
   }
 

@@ -11,6 +11,8 @@ import {
   MapPin,
   ShieldCheck,
   Star,
+  Tag,
+  X,
 } from "lucide-react";
 import {
   BIKE_BRANDS,
@@ -25,7 +27,9 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
   createBookingAction,
+  validateCouponAction,
   type BookingActionState,
+  type CouponValidationResult,
 } from "@/app/reservar/[slug]/actions";
 
 export interface AvailableSlotOption {
@@ -185,6 +189,48 @@ export function BookingFlowClient({
 
   const [state, setState] = React.useState<BookingActionState>({});
   const [isPending, startTransition] = React.useTransition();
+  const [couponInput, setCouponInput] = React.useState("");
+  const [appliedCoupon, setAppliedCoupon] =
+    React.useState<CouponValidationResult | null>(null);
+  const [couponFeedback, setCouponFeedback] = React.useState<{
+    error?: string;
+    success?: string;
+  }>({});
+  const [isValidatingCoupon, startCouponTransition] = React.useTransition();
+
+  const displayedPriceClp = appliedCoupon
+    ? appliedCoupon.finalPriceClp
+    : service.priceClp;
+
+  function handleApplyCoupon() {
+    const trimmed = couponInput.trim().toUpperCase();
+    if (!trimmed) {
+      setCouponFeedback({ error: "Ingresa un código de cupón." });
+      return;
+    }
+    setCouponFeedback({});
+    startCouponTransition(async () => {
+      const result = await validateCouponAction({
+        code: trimmed,
+        workshopId: workshop.id,
+        priceClp: service.priceClp,
+      });
+      if (!result.valid) {
+        setAppliedCoupon(null);
+        setCouponFeedback({ error: result.message });
+        return;
+      }
+      setAppliedCoupon(result);
+      setCouponInput(result.code);
+      setCouponFeedback({ success: result.message });
+    });
+  }
+
+  function handleRemoveCoupon() {
+    setAppliedCoupon(null);
+    setCouponInput("");
+    setCouponFeedback({});
+  }
 
   const currentDateGroup = groupedDates.find((d) => d.date === selectedDate);
   const communeLabel =
@@ -227,6 +273,11 @@ export function BookingFlowClient({
       <input type="hidden" name="scheduled_date" value={selectedDate} />
       <input type="hidden" name="scheduled_time" value={selectedTime} />
       <input type="hidden" name="bike_id" value={selectedBikeId} />
+      <input
+        type="hidden"
+        name="coupon_code"
+        value={appliedCoupon?.code ?? ""}
+      />
 
       {/* Left 8 cols: 3 clear steps */}
       <div className="space-y-6 lg:col-span-8">
@@ -855,13 +906,76 @@ export function BookingFlowClient({
             </div>
           </div>
 
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-bold text-[#4A5872]">
-              Total fijo (IVA incl.)
-            </span>
-            <span className="font-[family-name:var(--font-display)] text-2xl font-extrabold text-[#023E8A]">
-              {formatClp(service.priceClp)}
-            </span>
+          <div className="space-y-3 border-b border-[#E6EFF6] pb-4">
+            <p className="text-xs font-bold uppercase tracking-wide text-[#023E8A]">
+              ¿Tienes un cupón de descuento?
+            </p>
+            {appliedCoupon ? (
+              <div className="flex items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-900">
+                <span className="inline-flex items-center gap-1.5">
+                  <Tag className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
+                  {appliedCoupon.code} (-{formatClp(appliedCoupon.discountClp)})
+                </span>
+                <button
+                  type="button"
+                  onClick={handleRemoveCoupon}
+                  aria-label="Quitar cupón"
+                  className="inline-flex items-center gap-1 text-emerald-800 hover:text-emerald-950 cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  Quitar
+                </button>
+              </div>
+            ) : (
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={couponInput}
+                  onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                  placeholder="Ej: PEDAL20"
+                  aria-label="Código de cupón"
+                  className="h-10 min-w-0 flex-1 rounded-xl border border-[#ADE8F4] bg-[#F7FBFE] px-3 text-xs font-semibold uppercase text-[#0B132B]"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isValidatingCoupon}
+                  onClick={handleApplyCoupon}
+                >
+                  {isValidatingCoupon ? "..." : "Aplicar"}
+                </Button>
+              </div>
+            )}
+            {couponFeedback.error && (
+              <p className="text-xs font-medium text-rose-700">
+                {couponFeedback.error}
+              </p>
+            )}
+            {couponFeedback.success && (
+              <p className="text-xs font-medium text-emerald-700">
+                {couponFeedback.success}
+              </p>
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            {appliedCoupon && (
+              <div className="flex items-center justify-between text-xs text-[#4A5872]">
+                <span>Descuento ({appliedCoupon.code})</span>
+                <span className="font-semibold text-emerald-700 tabular-nums">
+                  -{formatClp(appliedCoupon.discountClp)}
+                </span>
+              </div>
+            )}
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-bold text-[#4A5872]">
+                Total fijo (IVA incl.)
+              </span>
+              <span className="font-[family-name:var(--font-display)] text-2xl font-extrabold text-[#023E8A] tabular-nums">
+                {formatClp(displayedPriceClp)}
+              </span>
+            </div>
           </div>
 
           <div className="flex items-start gap-2 rounded-2xl bg-[#F7FBFE] p-3.5 text-xs text-[#4A5872]">

@@ -39,6 +39,13 @@
 - Construir panel operativo del taller (`T6–T9`): configuración de horarios/cupos diarios y bloqueos (`T6`), bandeja de reservas confirmadas con recepción de bici y *no-show* (`T7`), cierre de servicio con pauta de 3 estados + generación de QR (`T8`), y confirmación de retiro por escaneo o código (`T9`).
 - Implementar calificación verificada en 5 dimensiones tras retiro QR y backoffice mínimo `/admin/talleres` para aprobar o rechazar talleres.
 
+### Fase 4.5 — Panel Superadmin, Cupones y Auditoría
+- Construir centro de control unificado `/admin` con barra lateral propia (*Resumen KPIs*, *Talleres*, *Clientes y equipo*, *Reservas globales*, *Cupones*, *Reseñas*, *Auditoría*), redirigiendo `/admin/talleres` hacia `/admin?tab=talleres`.
+- Talleres: aprobación/rechazo/suspensión/reactivación, comisión % editable por taller y toggle **Taller destacado** en `/buscar`.
+- Clientes y equipo: baja lógica reversible (suspensión con motivo bloqueando acceso y nuevas reservas), vista de bicicletas/reservas y promoción/cambio de roles (`cyclist`, `workshop`, `admin`).
+- Reservas globales y moderación de reseñas: cancelación con reembolso 100%, resolución forzada de disputas y ocultación/restauración de reseñas con recálculo automático del promedio del taller.
+- Cupones de descuento (globales o por taller, porcentaje o monto fijo CLP, vigencia y tope de usos) integrados al checkout en `/reservar/[slug]` y registro automático de auditoría (`admin_audit_logs`).
+
 ### Fase 5 — Pagos Reales, Notificaciones y Despliegue Productivo
 - Integrar **Mercado Pago Split directo** (vinculación OAuth de talleres, creación de preferencias con `marketplace_fee`, webhooks idempotentes y manejo de reembolsos).
 - Conectar **Resend** para correos transaccionales (confirmación de reserva, enlace invitado `Q8`, aviso de retiro con QR e invitación a calificar) y **WhatsApp Business API** para notificaciones críticas.

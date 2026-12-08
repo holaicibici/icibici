@@ -7,6 +7,7 @@ import {
   MiPerfilTabs,
   type PerfilTabKey,
 } from "@/components/perfil/MiPerfilTabs";
+import { SuspendedAccountBanner } from "@/components/auth/SuspendedAccountBanner";
 import { createClient } from "@/lib/supabase/server";
 
 interface MiPerfilPageProps {
@@ -44,7 +45,7 @@ async function MiPerfilContent({ searchParams }: MiPerfilPageProps) {
   ] = await Promise.all([
     supabase
       .from("profiles")
-      .select("id, full_name, phone, preferred_commune_slug, preferred_notification_channel")
+      .select("id, full_name, phone, preferred_commune_slug, preferred_notification_channel, is_suspended, suspended_reason")
       .eq("id", user.id)
       .maybeSingle(),
     supabase
@@ -64,6 +65,10 @@ async function MiPerfilContent({ searchParams }: MiPerfilPageProps) {
       .eq("user_id", user.id)
       .order("scheduled_at", { ascending: false }),
   ]);
+
+  if (profileRow?.is_suspended) {
+    return <SuspendedAccountBanner reason={profileRow.suspended_reason} />;
+  }
 
   const bookings = (bookingRows ?? []).map((row) => {
     const w = Array.isArray(row.workshops) ? row.workshops[0] : row.workshops;

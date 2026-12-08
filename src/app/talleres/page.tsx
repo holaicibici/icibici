@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { WorkshopDashboardClient } from "@/components/talleres/WorkshopDashboardClient";
+import { SuspendedAccountBanner } from "@/components/auth/SuspendedAccountBanner";
 import { buttonVariants } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
@@ -18,6 +19,16 @@ async function TalleresContent() {
 
   if (!user) {
     redirect("/ingresar?next=/talleres");
+  }
+
+  const { data: ownerProfile } = await supabase
+    .from("profiles")
+    .select("is_suspended, suspended_reason")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  if (ownerProfile?.is_suspended) {
+    return <SuspendedAccountBanner reason={ownerProfile.suspended_reason} />;
   }
 
   const { data: workshop } = await supabase

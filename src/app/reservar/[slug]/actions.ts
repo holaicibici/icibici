@@ -8,6 +8,52 @@ export interface BookingActionState {
   error?: string;
 }
 
+export interface CouponValidationResult {
+  valid: boolean;
+  message: string;
+  code: string;
+  discountType: string | null;
+  discountValue: number;
+  discountClp: number;
+  finalPriceClp: number;
+}
+
+export async function validateCouponAction(input: {
+  code: string;
+  workshopId: number;
+  priceClp: number;
+}): Promise<CouponValidationResult> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("validate_coupon", {
+    p_code: input.code.trim(),
+    p_workshop_id: input.workshopId,
+    p_price_clp: input.priceClp,
+  });
+
+  if (error) {
+    return {
+      valid: false,
+      message: error.message || "No pudimos validar ese cupón.",
+      code: input.code.trim().toUpperCase(),
+      discountType: null,
+      discountValue: 0,
+      discountClp: 0,
+      finalPriceClp: input.priceClp,
+    };
+  }
+
+  const row = Array.isArray(data) ? data[0] : data;
+  return {
+    valid: Boolean(row?.valid),
+    message: row?.message ?? "No pudimos validar ese cupón.",
+    code: row?.code ?? input.code.trim().toUpperCase(),
+    discountType: row?.discount_type ?? null,
+    discountValue: Number(row?.discount_value ?? 0),
+    discountClp: Number(row?.discount_clp ?? 0),
+    finalPriceClp: Number(row?.final_price_clp ?? input.priceClp),
+  };
+}
+
 export async function createBookingAction(
   _prevState: BookingActionState,
   formData: FormData
@@ -37,6 +83,7 @@ export async function createBookingAction(
   ).trim();
   const notes = String(formData.get("notes") ?? "").trim();
   const paymentMethod = String(formData.get("payment_method") ?? "credito").trim();
+  const couponCode = String(formData.get("coupon_code") ?? "").trim().toUpperCase();
   const acceptTerms = formData.get("accept_terms") === "on";
 
   if (!Number.isInteger(workshopId) || workshopId <= 0 || !serviceSlug) {
@@ -86,6 +133,7 @@ export async function createBookingAction(
     p_notes: notes || undefined,
     p_bike_id: bikeIdNum && Number.isInteger(bikeIdNum) ? bikeIdNum : undefined,
     p_payment_method: paymentMethod,
+    p_coupon_code: couponCode || undefined,
   });
 
   if (error) {

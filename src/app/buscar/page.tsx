@@ -45,6 +45,7 @@ interface WorkshopWithService {
   authorized_brands: string[];
   rating_avg: number;
   review_count: number;
+  isFeatured: boolean;
   priceClp: number;
   estimatedDelivery: string;
   includesDescription: string;
@@ -114,6 +115,7 @@ async function BuscarResults({ searchParams }: BuscarPageProps) {
       authorized_brands,
       rating_avg,
       review_count,
+      is_featured,
       workshop_services!inner(
         service_slug,
         price_clp,
@@ -162,6 +164,7 @@ async function BuscarResults({ searchParams }: BuscarPageProps) {
         authorized_brands: row.authorized_brands,
         rating_avg: Number(row.rating_avg),
         review_count: row.review_count,
+        isFeatured: Boolean(row.is_featured),
         priceClp: svc.price_clp,
         estimatedDelivery: svc.estimated_delivery,
         includesDescription: svc.includes_description,
@@ -202,7 +205,10 @@ async function BuscarResults({ searchParams }: BuscarPageProps) {
         : "9999-12-31";
       return aKey.localeCompare(bKey);
     }
-    // "recomendados": blend of rating and review volume
+    // "recomendados": featured workshops first, then rating + review volume
+    if (a.isFeatured !== b.isFeatured) {
+      return Number(b.isFeatured) - Number(a.isFeatured);
+    }
     return (
       b.rating_avg * 10 +
       Math.min(b.review_count, 50) * 0.05 -
@@ -302,6 +308,11 @@ async function BuscarResults({ searchParams }: BuscarPageProps) {
                       <h2 className="text-xl font-bold text-[#023E8A]">
                         {workshop.name}
                       </h2>
+                      {workshop.isFeatured && (
+                        <span className="inline-flex items-center rounded-full bg-[#023E8A] px-2.5 py-0.5 text-[11px] font-bold text-white">
+                          Destacado
+                        </span>
+                      )}
                       <span className="inline-flex items-center gap-1 rounded-full bg-[#CAF0F8] px-2.5 py-0.5 text-xs font-bold text-[#023E8A]">
                         <Star
                           className="h-3.5 w-3.5 fill-[#0077B6] text-[#0077B6]"

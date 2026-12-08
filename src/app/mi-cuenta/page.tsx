@@ -19,6 +19,7 @@ import { Footer } from "@/components/layout/Footer";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { QuickSearchWithSession } from "@/components/cuenta/QuickSearchWithSession";
+import { SuspendedAccountBanner } from "@/components/auth/SuspendedAccountBanner";
 import { BIKE_TYPES, COMMUNES, formatClp } from "@/lib/catalog";
 import {
   ACTIVE_BOOKING_STATUSES,
@@ -49,7 +50,7 @@ async function MiCuentaContent() {
   ] = await Promise.all([
     supabase
       .from("profiles")
-      .select("full_name, preferred_commune_slug")
+      .select("full_name, preferred_commune_slug, is_suspended, suspended_reason")
       .eq("id", user.id)
       .maybeSingle(),
     supabase
@@ -71,6 +72,10 @@ async function MiCuentaContent() {
       .eq("user_id", user.id)
       .order("scheduled_at", { ascending: true }),
   ]);
+
+  if (profile?.is_suspended) {
+    return <SuspendedAccountBanner reason={profile.suspended_reason} />;
+  }
 
   const activeBikes = bikes ?? [];
   const alerts = componentStatuses ?? [];
