@@ -1,8 +1,15 @@
 import Link from "next/link";
-import { ArrowLeft, CalendarCheck, Filter, QrCode, Wrench } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  CalendarCheck,
+  Filter,
+  LogIn,
+  QrCode,
+  Wrench,
+} from "lucide-react";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
-import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -39,7 +46,7 @@ export default function ParaTalleresPage() {
       <Navbar />
 
       <main className="flex-1 py-12 sm:py-16">
-        <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 space-y-10">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-10">
           <div>
             <Link
               href="/"
@@ -50,23 +57,47 @@ export default function ParaTalleresPage() {
             </Link>
           </div>
 
-          <div className="rounded-3xl bg-gradient-to-br from-[#023E8A] to-[#023E8A] p-8 text-white shadow-xl sm:p-12">
-            <Badge variant="cyan">icibici Talleres · Próxima apertura en Fase 4</Badge>
-            <h1 className="mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl">
-              Inscribe tu taller en icibici
-            </h1>
-            <p className="mt-3 max-w-2xl text-base leading-relaxed text-[#CAF0F8]">
-              Publica tus servicios con precio fijo, define qué bicicletas atiendes y recibe reservas confirmadas según tu capacidad diaria de taller.
-            </p>
-          </div>
+          <section className="rounded-3xl bg-[#023E8A] p-8 text-white shadow-xl sm:p-14">
+            <div className="max-w-3xl space-y-5">
+              <h1 className="text-3xl font-extrabold tracking-tight sm:text-5xl sm:leading-[1.08]">
+                Inscribe tu taller en icibici y recibe reservas confirmadas
+              </h1>
+              <p className="max-w-2xl text-base leading-relaxed text-[#CAF0F8] sm:text-lg">
+                Publica tus servicios con precio fijo IVA incluido, define qué bicicletas atiendes y controla entregas con código QR según tu capacidad diaria.
+              </p>
 
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+              <div className="flex flex-wrap gap-3 pt-2">
+                <Link
+                  href="/talleres/inscribir"
+                  className={cn(
+                    buttonVariants({ variant: "white", size: "lg" }),
+                    "px-7"
+                  )}
+                >
+                  Inscribir mi taller
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+                <Link
+                  href="/ingresar?next=/talleres"
+                  className={cn(
+                    buttonVariants({ variant: "accent", size: "lg" }),
+                    "px-6"
+                  )}
+                >
+                  <LogIn className="h-4 w-4" aria-hidden="true" />
+                  Ingresar a mi panel
+                </Link>
+              </div>
+            </div>
+          </section>
+
+          <section className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {WORKSHOP_BENEFITS.map((item) => {
               const Icon = item.icon;
               return (
                 <div
                   key={item.title}
-                  className="rounded-2xl border border-[#ADE8F4] bg-white p-6 shadow-[0_6px_24px_rgba(3,4,94,0.04)]"
+                  className="rounded-3xl border border-[#ADE8F4] bg-white p-6 shadow-[0_6px_24px_rgba(2,62,138,0.04)]"
                 >
                   <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#CAF0F8] text-[#023E8A]">
                     <Icon className="h-5 w-5" aria-hidden="true" />
@@ -78,19 +109,28 @@ export default function ParaTalleresPage() {
                 </div>
               );
             })}
-          </div>
+          </section>
 
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#90E0EF] bg-[#CAF0F8]/35 p-6">
-            <p className="text-sm font-medium text-[#023E8A]">
-              El flujo completo de inscripción (`T1–T5`) y gestión diaria (`T6–T9`) se construirá en la Fase 4 del proyecto.
-            </p>
+          <section className="flex flex-col justify-between gap-4 rounded-3xl border border-[#90E0EF] bg-[#CAF0F8]/35 p-6 sm:flex-row sm:items-center sm:p-8">
+            <div className="space-y-1">
+              <h2 className="text-lg font-bold text-[#023E8A]">
+                ¿Listo para sumar tu taller?
+              </h2>
+              <p className="text-sm text-[#4A5872]">
+                Completa tu inscripción en minutos. El equipo de icibici revisará tus datos antes de publicar tu ficha en el buscador.
+              </p>
+            </div>
             <Link
-              href="/"
-              className={cn(buttonVariants({ variant: "primary", size: "md" }))}
+              href="/talleres/inscribir"
+              className={cn(
+                buttonVariants({ variant: "primary", size: "md" }),
+                "shrink-0"
+              )}
             >
-              Volver al inicio
+              Comenzar inscripción
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
-          </div>
+          </section>
         </div>
       </main>
 

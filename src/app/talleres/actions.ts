@@ -1,0 +1,285 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+
+export async function workshopBookingStatusAction(input: {
+  bookingId: number;
+  action: "mark_received" | "mark_no_show" | "cancel_by_workshop";
+}): Promise<{ error?: string; success?: string }> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("update_workshop_booking_status", {
+    p_booking_id: input.bookingId,
+    p_action: input.action,
+  });
+
+  if (error) {
+    return {
+      error: error.message || "No pudimos actualizar el estado de la reserva.",
+    };
+  }
+
+  revalidatePath("/talleres");
+  revalidatePath("/mi-cuenta");
+  revalidatePath("/mi-perfil");
+  return {
+    success:
+      input.action === "mark_received"
+        ? "Bicicleta marcada como recibida en taller."
+        : input.action === "mark_no_show"
+          ? "Reserva marcada como no asistió."
+          : "Reserva cancelada con reembolso 100%.",
+  };
+}
+
+export async function closeBookingChecklistAction(input: {
+  bookingId: number;
+  items: {
+    component_key: string;
+    component_label: string;
+    status: "bien" | "revisar_pronto" | "cambiar_ahora";
+    note?: string;
+  }[];
+  mechanicNotes?: string;
+}): Promise<{ error?: string; success?: string; qrCode?: string }> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("close_booking_with_checklist", {
+    p_booking_id: input.bookingId,
+    p_items: input.items,
+    p_mechanic_notes: input.mechanicNotes || undefined,
+  });
+
+  if (error) {
+    return {
+      error: error.message || "No pudimos cerrar el servicio con la pauta.",
+    };
+  }
+
+  const row = Array.isArray(data) ? data[0] : data;
+  revalidatePath("/talleres");
+  revalidatePath("/mi-cuenta");
+  revalidatePath("/mi-perfil");
+  return {
+    success: `Servicio cerrado. Código QR de retiro habilitado: ${row?.pickup_qr_code ?? ""}`,
+    qrCode: row?.pickup_qr_code,
+  };
+}
+
+export async function confirmPickupQrAction(input: {
+  workshopId: number;
+  qrCode: string;
+}): Promise<{ error?: string; success?: string }> {
+  const cleanQr = input.qrCode.trim();
+  if (!cleanQr) {
+    return { error: "Ingresa o escanea el código QR de retiro." };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("confirm_pickup_qr", {
+    p_workshop_id: input.workshopId,
+    p_qr_code: cleanQr,
+  });
+
+  if (error) {
+    return {
+      error: error.message || "No pudimos validar ese código QR.",
+    };
+  }
+
+  const row = Array.isArray(data) ? data[0] : data;
+  revalidatePath("/talleres");
+  revalidatePath("/mi-cuenta");
+  revalidatePath("/mi-perfil");
+  return {
+    success: `Retiro confirmado para ${row?.customer_name ?? "ciclista"} (${row?.booking_code ?? ""}). La ficha técnica quedó actualizada.`,
+  };
+}
+
+export async function updateWorkshopAgendaSettingsAction(input: {
+  workshopId: number;
+  minAdvanceHours: number;
+  maxDailyBikes: number;
+}): Promise<{ error?: string; success?: string }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Tu sesión expiró." };
+
+  const { error } = await supabase
+    .from("workshops")
+    .update({
+      min_advance_hours: Math.max(0, Math.min(72, Math.round(input.minAdvanceHours))),
+      max_daily_bikes: Math.max(1, Math.min(100, Math.round(input.maxDailyBikes))),
+    })
+    .eq("id", input.workshopId)
+    .eq("owner_id", user.id);
+
+  if (error) {
+    return { error: "No pudimos guardar la configuración de agenda." };
+  }
+
+  revalidatePath("/talleres");
+  revalidatePath("/buscar");
+  return { success: "Capacidad diaria y anticipación mínima actualizadas." };
+}
+
+export async function toggleScheduleSlotAction(input: {
+  workshopId: number;
+  dayOfWeek: number;
+  slotTime: string;
+  active: boolean;
+  capacity?: number;
+}): Promise<{ error?: string; success?: string }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Tu sesión expiró." };
+
+  const { data: ws } = await supabase
+    .from("workshops")
+    .select("id")
+    .eq("id", input.workshopId)
+    .eq("owner_id", user.id)
+    .maybeSingle();
+
+  if (!ws) return { error: "No tienes permisos sobre este taller." };
+
+  const { error } = await supabase.from("workshop_schedules").upsert(
+    {
+      workshop_id: input.workshopId,
+      day_of_week: input.dayOfWeek,
+      slot_time: input.slotTime,
+      capacity: input.capacity ?? 2,
+      active: input.active,
+    },
+    { onConflict: "workshop_id,day_of_week,slot_time" }
+  );
+
+  if (error) {
+    return { error: "No pudimos actualizar ese bloque horario." };
+  }
+
+  revalidatePath("/talleres");
+  revalidatePath("/buscar");
+  return { success: "Horario actualizado." };
+}
+
+export async function toggleBlockedDateAction(input: {
+  workshopId: number;
+  blockedDate: string;
+  reason?: string;
+  remove?: boolean;
+}): Promise<{ error?: string; success?: string }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Tu sesión expiró." };
+
+  const { data: ws } = await supabase
+    .from("workshops")
+    .select("id")
+    .eq("id", input.workshopId)
+    .eq("owner_id", user.id)
+    .maybeSingle();
+
+  if (!ws) return { error: "No tienes permisos sobre este taller." };
+
+  if (input.remove) {
+    const { error } = await supabase
+      .from("workshop_blocked_dates")
+      .delete()
+      .eq("workshop_id", input.workshopId)
+      .eq("blocked_date", input.blockedDate);
+
+    if (error) return { error: "No pudimos quitar el bloqueo." };
+    revalidatePath("/talleres");
+    return { success: "Día habilitado nuevamente." };
+  }
+
+  if (!input.blockedDate) {
+    return { error: "Selecciona una fecha válida para bloquear." };
+  }
+
+  // Prevent blocking a day with existing active bookings
+  const { count } = await supabase
+    .from("bookings")
+    .select("id", { count: "exact", head: true })
+    .eq("workshop_id", input.workshopId)
+    .eq("scheduled_date", input.blockedDate)
+    .in("status", ["confirmed", "received", "ready_for_pickup"]);
+
+  if ((count ?? 0) > 0) {
+    return {
+      error:
+        "No puedes bloquear una fecha que ya tiene reservas activas. Reprograma o cancela esas reservas primero.",
+    };
+  }
+
+  const { error } = await supabase.from("workshop_blocked_dates").upsert(
+    {
+      workshop_id: input.workshopId,
+      blocked_date: input.blockedDate,
+      reason: input.reason?.trim() || null,
+    },
+    { onConflict: "workshop_id,blocked_date" }
+  );
+
+  if (error) {
+    return { error: "No pudimos guardar el bloqueo de fecha." };
+  }
+
+  revalidatePath("/talleres");
+  revalidatePath("/buscar");
+  return { success: "Fecha bloqueada correctamente." };
+}
+
+export async function saveWorkshopServiceAction(input: {
+  workshopId: number;
+  serviceSlug: string;
+  priceClp: number;
+  estimatedDelivery: string;
+  includesDescription: string;
+  active: boolean;
+}): Promise<{ error?: string; success?: string }> {
+  if (!Number.isFinite(input.priceClp) || input.priceClp <= 0) {
+    return { error: "Ingresa un precio válido mayor a cero." };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Tu sesión expiró." };
+
+  const { data: ws } = await supabase
+    .from("workshops")
+    .select("id")
+    .eq("id", input.workshopId)
+    .eq("owner_id", user.id)
+    .maybeSingle();
+
+  if (!ws) return { error: "No tienes permisos sobre este taller." };
+
+  const { error } = await supabase.from("workshop_services").upsert(
+    {
+      workshop_id: input.workshopId,
+      service_slug: input.serviceSlug,
+      price_clp: Math.round(input.priceClp),
+      estimated_delivery: input.estimatedDelivery || "24 horas",
+      includes_description: input.includesDescription.trim(),
+      active: input.active,
+    },
+    { onConflict: "workshop_id,service_slug" }
+  );
+
+  if (error) {
+    return { error: "No pudimos actualizar ese servicio." };
+  }
+
+  revalidatePath("/talleres");
+  revalidatePath("/buscar");
+  return { success: "Servicio actualizado correctamente." };
+}

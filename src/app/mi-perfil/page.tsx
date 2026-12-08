@@ -36,23 +36,60 @@ async function MiPerfilContent({ searchParams }: MiPerfilPageProps) {
     redirect(`/ingresar?next=${encodeURIComponent(`/mi-perfil?tab=${initialTab}`)}`);
   }
 
-  const [{ data: profileRow }, { data: bikeRows }, { data: statusRows }] =
-    await Promise.all([
-      supabase
-        .from("profiles")
-        .select("id, full_name, phone, preferred_commune_slug, preferred_notification_channel")
-        .eq("id", user.id)
-        .maybeSingle(),
-      supabase
-        .from("bikes")
-        .select("id, nickname, brand, model, bike_type_slug, brake_type, drivetrain_type, archived_at")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("bike_component_statuses")
-        .select("id, bike_id, component_key, component_label, status, note, workshop_name, checked_at")
-        .eq("user_id", user.id),
-    ]);
+  const [
+    { data: profileRow },
+    { data: bikeRows },
+    { data: statusRows },
+    { data: bookingRows },
+  ] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("id, full_name, phone, preferred_commune_slug, preferred_notification_channel")
+      .eq("id", user.id)
+      .maybeSingle(),
+    supabase
+      .from("bikes")
+      .select("id, nickname, brand, model, bike_type_slug, brake_type, drivetrain_type, archived_at")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("bike_component_statuses")
+      .select("id, bike_id, component_key, component_label, status, note, workshop_name, checked_at")
+      .eq("user_id", user.id),
+    supabase
+      .from("bookings")
+      .select(
+        "id, booking_code, guest_token, service_label, price_clp, estimated_delivery, scheduled_date, scheduled_time, scheduled_at, bike_id, bike_brand, bike_model, bike_type_slug, status, reschedule_count, pickup_qr_code, cancellation_refund_pct, workshops(name, commune_slug, address)"
+      )
+      .eq("user_id", user.id)
+      .order("scheduled_at", { ascending: false }),
+  ]);
+
+  const bookings = (bookingRows ?? []).map((row) => {
+    const w = Array.isArray(row.workshops) ? row.workshops[0] : row.workshops;
+    return {
+      id: row.id,
+      booking_code: row.booking_code,
+      guest_token: row.guest_token,
+      service_label: row.service_label,
+      price_clp: row.price_clp,
+      estimated_delivery: row.estimated_delivery,
+      scheduled_date: row.scheduled_date,
+      scheduled_time: row.scheduled_time,
+      scheduled_at: row.scheduled_at,
+      bike_id: row.bike_id,
+      bike_brand: row.bike_brand,
+      bike_model: row.bike_model,
+      bike_type_slug: row.bike_type_slug,
+      status: row.status,
+      reschedule_count: row.reschedule_count,
+      pickup_qr_code: row.pickup_qr_code,
+      cancellation_refund_pct: row.cancellation_refund_pct,
+      workshop_name: w?.name ?? "Taller",
+      workshop_commune_slug: w?.commune_slug ?? "",
+      workshop_address: w?.address ?? "",
+    };
+  });
 
   const fallbackName =
     typeof user.user_metadata?.full_name === "string"
@@ -75,6 +112,7 @@ async function MiPerfilContent({ searchParams }: MiPerfilPageProps) {
       profile={profile}
       bikes={bikeRows ?? []}
       componentStatuses={statusRows ?? []}
+      bookings={bookings}
       initialTab={initialTab}
     />
   );

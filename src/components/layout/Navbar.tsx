@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 interface SessionNavUser {
   initials: string;
   label: string;
+  role: string;
 }
 
 function computeInitials(fullName?: string | null, email?: string | null): string {
@@ -80,13 +81,21 @@ export function Navbar() {
       const { data } = await supabase.auth.getUser();
       if (!mounted) return;
       if (data.user) {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("role, full_name")
+          .eq("id", data.user.id)
+          .maybeSingle();
+        if (!mounted) return;
         const metaName =
-          typeof data.user.user_metadata?.full_name === "string"
+          profile?.full_name ||
+          (typeof data.user.user_metadata?.full_name === "string"
             ? data.user.user_metadata.full_name
-            : "";
+            : "");
         setSessionUser({
           initials: computeInitials(metaName, data.user.email),
           label: metaName || data.user.email || "Mi cuenta",
+          role: profile?.role ?? "cyclist",
         });
       } else {
         setSessionUser(null);
@@ -103,10 +112,12 @@ export function Navbar() {
           typeof session.user.user_metadata?.full_name === "string"
             ? session.user.user_metadata.full_name
             : "";
-        setSessionUser({
+        setSessionUser((prev) => ({
           initials: computeInitials(metaName, session.user.email),
           label: metaName || session.user.email || "Mi cuenta",
-        });
+          role: prev?.role ?? "cyclist",
+        }));
+        loadUser();
       } else {
         setSessionUser(null);
       }
@@ -156,6 +167,22 @@ export function Navbar() {
             <div className="h-9 w-40" aria-hidden="true" />
           ) : sessionUser ? (
             <>
+              {sessionUser.role === "admin" && (
+                <Link
+                  href="/admin/talleres"
+                  className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "whitespace-nowrap shrink-0 text-sm text-[#0077B6]")}
+                >
+                  Admin
+                </Link>
+              )}
+              {sessionUser.role === "workshop" && (
+                <Link
+                  href="/talleres"
+                  className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "whitespace-nowrap shrink-0 text-sm text-[#0077B6]")}
+                >
+                  Mi taller
+                </Link>
+              )}
               <Link
                 href="/mi-cuenta"
                 className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "whitespace-nowrap shrink-0 text-sm")}
@@ -246,6 +273,24 @@ export function Navbar() {
             <div className="mt-2 border-t border-[#E6EFF6] pt-3">
               {sessionUser ? (
                 <div className="flex flex-col gap-2">
+                  {sessionUser.role === "admin" && (
+                    <Link
+                      href="/admin/talleres"
+                      onClick={() => setMobileOpen(false)}
+                      className={cn(buttonVariants({ variant: "secondary", size: "md" }), "w-full")}
+                    >
+                      Panel Admin
+                    </Link>
+                  )}
+                  {sessionUser.role === "workshop" && (
+                    <Link
+                      href="/talleres"
+                      onClick={() => setMobileOpen(false)}
+                      className={cn(buttonVariants({ variant: "secondary", size: "md" }), "w-full")}
+                    >
+                      Mi taller
+                    </Link>
+                  )}
                   <Link
                     href="/mi-cuenta"
                     onClick={() => setMobileOpen(false)}

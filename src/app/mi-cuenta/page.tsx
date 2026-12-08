@@ -6,9 +6,12 @@ import {
   AlertTriangle,
   ArrowRight,
   Bike,
+  Calendar,
   CalendarCheck,
   CheckCircle2,
   History,
+  MapPin,
+  QrCode,
   Settings,
 } from "lucide-react";
 import { Navbar } from "@/components/layout/Navbar";
@@ -16,7 +19,14 @@ import { Footer } from "@/components/layout/Footer";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { QuickSearchWithSession } from "@/components/cuenta/QuickSearchWithSession";
-import { BIKE_TYPES } from "@/lib/catalog";
+import { BIKE_TYPES, COMMUNES, formatClp } from "@/lib/catalog";
+import {
+  ACTIVE_BOOKING_STATUSES,
+  BOOKING_STATUS_META,
+  formatBookingDate,
+  formatBookingTime,
+  type BookingStatus,
+} from "@/lib/bookings";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 
@@ -31,28 +41,48 @@ async function MiCuentaContent() {
     redirect("/ingresar?next=/mi-cuenta");
   }
 
-  const [{ data: profile }, { data: bikes }, { data: componentStatuses }] =
-    await Promise.all([
-      supabase
-        .from("profiles")
-        .select("full_name, preferred_commune_slug")
-        .eq("id", user.id)
-        .maybeSingle(),
-      supabase
-        .from("bikes")
-        .select("id, brand, model, nickname, bike_type_slug")
-        .eq("user_id", user.id)
-        .is("archived_at", null)
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("bike_component_statuses")
-        .select("id, bike_id, component_label, status, workshop_name")
-        .eq("user_id", user.id)
-        .in("status", ["cambiar_ahora", "revisar_pronto"]),
-    ]);
+  const [
+    { data: profile },
+    { data: bikes },
+    { data: componentStatuses },
+    { data: bookingRows },
+  ] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("full_name, preferred_commune_slug")
+      .eq("id", user.id)
+      .maybeSingle(),
+    supabase
+      .from("bikes")
+      .select("id, brand, model, nickname, bike_type_slug")
+      .eq("user_id", user.id)
+      .is("archived_at", null)
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("bike_component_statuses")
+      .select("id, bike_id, component_label, status, workshop_name")
+      .eq("user_id", user.id)
+      .in("status", ["cambiar_ahora", "revisar_pronto"]),
+    supabase
+      .from("bookings")
+      .select(
+        "id, booking_code, guest_token, service_label, price_clp, scheduled_date, scheduled_time, scheduled_at, status, pickup_qr_code, bike_brand, bike_model, workshops(name, commune_slug, address)"
+      )
+      .eq("user_id", user.id)
+      .order("scheduled_at", { ascending: true }),
+  ]);
 
   const activeBikes = bikes ?? [];
   const alerts = componentStatuses ?? [];
+  const activeBookings = (bookingRows ?? []).filter((b) =>
+    ACTIVE_BOOKING_STATUSES.has(b.status)
+  );
+  const nextBooking = activeBookings[0] ?? null;
+  const nextBookingWorkshop = nextBooking
+    ? Array.isArray(nextBooking.workshops)
+      ? nextBooking.workshops[0]
+      : nextBooking.workshops
+    : null;
   const metaName =
     typeof user.user_metadata?.full_name === "string"
       ? user.user_metadata.full_name
@@ -83,6 +113,51 @@ async function MiCuentaContent() {
 
       {/* Q10: Pre-filled quick search with session */}
       <QuickSearchWithSession bikes={activeBikes} defaultCommune={defaultCommune} />
+
+      {/* Next active booking highlight */}
+      {nextBooking && (
+        <section className="rounded-3xl border border-[#ADE8F4] bg-[#023E8A] p-6 text-white shadow-[0_12px_36px_rgba(2,62,138,0.18)] sm:p-7">
+          <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-[#90E0EF]">
+                  Próxima reserva · {nextBooking.booking_code}
+                </span>
+                <Badge variant="ice">
+                  {(BOOKING_STATUS_META[nextBooking.status as BookingStatus] ?? BOOKING_STATUS_META.confirmed).label}
+                </Badge>
+              </div>
+              <h2 className="text-xl font-extrabold text-white">
+                {nextBooking.service_label} — {nextBookingWorkshop?.name ?? "Taller"}
+              </h2>
+              <div className="flex flex-wrap gap-4 text-xs text-[#CAF0F8]">
+                <span className="inline-flex items-center gap-1.5">
+                  <Calendar className="h-3.5 w-3.5 text-[#48CAE4]" aria-hidden="true" />
+                  {formatBookingDate(nextBooking.scheduled_date)} · {formatBookingTime(nextBooking.scheduled_time)}
+                </span>
+                {nextBookingWorkshop && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <MapPin className="h-3.5 w-3.5 text-[#48CAE4]" aria-hidden="true" />
+                    {nextBookingWorkshop.address} ({COMMUNES.find((c) => c.slug === nextBookingWorkshop.commune_slug)?.label ?? nextBookingWorkshop.commune_slug})
+                  </span>
+                )}
+                <span className="inline-flex items-center gap-1.5 font-mono">
+                  <QrCode className="h-3.5 w-3.5 text-[#48CAE4]" aria-hidden="true" />
+                  {nextBooking.pickup_qr_code}
+                </span>
+              </div>
+            </div>
+
+            <Link
+              href={`/mi-reserva/${nextBooking.guest_token}`}
+              className={cn(buttonVariants({ variant: "white", size: "md" }), "shrink-0")}
+            >
+              Ver reserva y QR
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </div>
+        </section>
+      )}
 
       {/* Component wear alerts */}
       {alerts.length > 0 ? (
@@ -178,9 +253,13 @@ async function MiCuentaContent() {
               aria-hidden="true"
             />
           </div>
-          <h3 className="mt-4 text-lg font-bold text-[#023E8A]">Mis reservas</h3>
+          <h3 className="mt-4 text-lg font-bold text-[#023E8A]">
+            Mis reservas{activeBookings.length > 0 ? ` (${activeBookings.length})` : ""}
+          </h3>
           <p className="mt-1 text-xs leading-relaxed text-[#4A5872]">
-            Revisa tus horas confirmadas, reagenda hasta 24 h antes o muestra tu código QR al retirar.
+            {nextBooking
+              ? `${nextBooking.service_label} · ${formatBookingDate(nextBooking.scheduled_date)} ${formatBookingTime(nextBooking.scheduled_time)} · ${formatClp(nextBooking.price_clp)}`
+              : "Revisa tus horas confirmadas, reagenda hasta 24 h antes o muestra tu código QR al retirar."}
           </p>
         </Link>
 

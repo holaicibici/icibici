@@ -8,10 +8,10 @@ export interface AuthActionState {
   error?: string;
 }
 
-function sanitizeNextPath(raw: FormDataEntryValue | null): string {
-  const value = typeof raw === "string" ? raw : "";
+function sanitizeNextPath(raw: FormDataEntryValue | null): string | null {
+  const value = typeof raw === "string" ? raw.trim() : "";
   if (!value || !value.startsWith("/") || value.startsWith("//")) {
-    return "/mi-cuenta";
+    return null;
   }
   return value;
 }
@@ -43,7 +43,7 @@ export async function signInAction(
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword({
+  const { data: authData, error } = await supabase.auth.signInWithPassword({
     email,
     password,
   });
@@ -52,6 +52,23 @@ export async function signInAction(
     return { error: mapLoginError(error.message) };
   }
 
+  let destination = nextPath;
+  if (!destination && authData.user) {
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("role")
+      .eq("id", authData.user.id)
+      .maybeSingle();
+
+    if (profile?.role === "admin") {
+      destination = "/admin/talleres";
+    } else if (profile?.role === "workshop") {
+      destination = "/talleres";
+    } else {
+      destination = "/mi-cuenta";
+    }
+  }
+
   revalidatePath("/", "layout");
-  redirect(nextPath);
+  redirect(destination || "/mi-cuenta");
 }

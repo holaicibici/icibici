@@ -6,13 +6,16 @@ import { useRouter } from "next/navigation";
 import {
   Archive,
   Bike,
+  Calendar,
   CalendarCheck,
   CheckCircle2,
   ChevronDown,
+  Clock,
   History,
   LogOut,
   Pencil,
   Plus,
+  QrCode,
   RotateCcw,
   Search,
   User,
@@ -24,7 +27,15 @@ import {
   BRAKE_LABELS,
   COMMUNES,
   DRIVETRAIN_LABELS,
+  formatClp,
 } from "@/lib/catalog";
+import {
+  ACTIVE_BOOKING_STATUSES,
+  BOOKING_STATUS_META,
+  formatBookingDate,
+  formatBookingTime,
+  type BookingStatus,
+} from "@/lib/bookings";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -69,11 +80,35 @@ export interface ComponentStatusRecord {
   checked_at: string;
 }
 
+export interface ProfileBookingRecord {
+  id: number;
+  booking_code: string;
+  guest_token: string;
+  service_label: string;
+  price_clp: number;
+  estimated_delivery: string;
+  scheduled_date: string;
+  scheduled_time: string;
+  scheduled_at: string;
+  bike_id: number | null;
+  bike_brand: string;
+  bike_model: string | null;
+  bike_type_slug: string;
+  status: string;
+  reschedule_count: number;
+  pickup_qr_code: string;
+  cancellation_refund_pct: number | null;
+  workshop_name: string;
+  workshop_commune_slug: string;
+  workshop_address: string;
+}
+
 interface MiPerfilTabsProps {
   userEmail: string;
   profile: ProfileData;
   bikes: BikeRecord[];
   componentStatuses: ComponentStatusRecord[];
+  bookings: ProfileBookingRecord[];
   initialTab: PerfilTabKey;
 }
 
@@ -363,6 +398,7 @@ export function MiPerfilTabs({
   profile,
   bikes,
   componentStatuses,
+  bookings,
   initialTab,
 }: MiPerfilTabsProps) {
   const router = useRouter();
@@ -390,6 +426,16 @@ export function MiPerfilTabs({
 
   const activeBikes = bikes.filter((b) => !b.archived_at);
   const archivedBikes = bikes.filter((b) => Boolean(b.archived_at));
+  const activeBookings = bookings.filter((b) =>
+    ACTIVE_BOOKING_STATUSES.has(b.status)
+  );
+  const pastBookings = bookings.filter(
+    (b) => !ACTIVE_BOOKING_STATUSES.has(b.status)
+  );
+  const filteredPastBookings =
+    historyBikeFilter === "all"
+      ? pastBookings
+      : pastBookings.filter((b) => String(b.bike_id ?? "") === historyBikeFilter);
   const defaultCommune = profile.preferred_commune_slug ?? "providencia";
 
   function switchTab(nextTab: PerfilTabKey) {
@@ -502,26 +548,123 @@ export function MiPerfilTabs({
           id="panel-reservas"
           role="tabpanel"
           aria-labelledby="tab-reservas"
-          className="rounded-3xl border border-[#ADE8F4] bg-white p-8 text-center shadow-[0_10px_30px_rgba(2,62,138,0.05)] space-y-4"
+          className="space-y-5"
         >
-          <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#CAF0F8] text-[#023E8A]">
-            <CalendarCheck className="h-6 w-6" aria-hidden="true" />
-          </div>
-          <div className="mx-auto max-w-md space-y-2">
-            <h2 className="text-xl font-bold text-[#023E8A]">
-              Aún no tienes reservas activas
-            </h2>
-            <p className="text-sm leading-relaxed text-[#4A5872]">
-              Cuando reserves una hora (disponible en Fase 3), aquí podrás ver el estado en vivo, reagendar una vez sin costo hasta 24 h antes y mostrar tu código QR al retirar.
-            </p>
-          </div>
-          <Link
-            href="/buscar"
-            className={cn(buttonVariants({ variant: "primary", size: "lg" }))}
-          >
-            <Search className="h-4 w-4" aria-hidden="true" />
-            Buscar taller y agendar
-          </Link>
+          {activeBookings.length === 0 ? (
+            <div className="rounded-3xl border border-[#ADE8F4] bg-white p-8 text-center shadow-[0_10px_30px_rgba(2,62,138,0.05)] space-y-4">
+              <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#CAF0F8] text-[#023E8A]">
+                <CalendarCheck className="h-6 w-6" aria-hidden="true" />
+              </div>
+              <div className="mx-auto max-w-md space-y-2">
+                <h2 className="text-xl font-bold text-[#023E8A]">
+                  Aún no tienes reservas activas
+                </h2>
+                <p className="text-sm leading-relaxed text-[#4A5872]">
+                  Cuando agendes una hora en un taller, aquí verás su estado en vivo, podrás reagendar hasta 24 h antes y mostrar tu código QR al retirar.
+                </p>
+              </div>
+              <Link
+                href="/buscar"
+                className={cn(buttonVariants({ variant: "primary", size: "lg" }))}
+              >
+                <Search className="h-4 w-4" aria-hidden="true" />
+                Buscar taller y agendar
+              </Link>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-xl font-bold text-[#023E8A]">
+                  Mis reservas activas ({activeBookings.length})
+                </h2>
+                <Link
+                  href="/buscar"
+                  className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  Nueva reserva
+                </Link>
+              </div>
+
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+                {activeBookings.map((booking) => {
+                  const meta =
+                    BOOKING_STATUS_META[booking.status as BookingStatus] ??
+                    BOOKING_STATUS_META.confirmed;
+                  const bikeTypeLabel =
+                    BIKE_TYPES.find((t) => t.slug === booking.bike_type_slug)
+                      ?.label ?? booking.bike_type_slug;
+                  const communeLabel =
+                    COMMUNES.find((c) => c.slug === booking.workshop_commune_slug)
+                      ?.label ?? booking.workshop_commune_slug;
+
+                  return (
+                    <article
+                      key={booking.id}
+                      className="flex flex-col justify-between gap-4 rounded-3xl border border-[#ADE8F4] bg-white p-6 shadow-[0_8px_24px_rgba(2,62,138,0.05)]"
+                    >
+                      <div className="space-y-3">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div>
+                            <p className="text-xs font-bold uppercase tracking-wider text-[#0077B6]">
+                              {booking.booking_code}
+                            </p>
+                            <h3 className="text-lg font-bold text-[#023E8A]">
+                              {booking.service_label}
+                            </h3>
+                          </div>
+                          <Badge variant={meta.variant}>{meta.label}</Badge>
+                        </div>
+
+                        <p className="text-sm font-semibold text-[#0B132B]">
+                          {booking.workshop_name} ·{" "}
+                          <span className="font-normal text-[#4A5872]">
+                            {communeLabel}
+                          </span>
+                        </p>
+
+                        <div className="flex flex-wrap gap-3 text-xs text-[#4A5872]">
+                          <span className="inline-flex items-center gap-1">
+                            <Calendar className="h-3.5 w-3.5 text-[#0077B6]" aria-hidden="true" />
+                            {formatBookingDate(booking.scheduled_date)}{" "}
+                            {formatBookingTime(booking.scheduled_time)}
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <Clock className="h-3.5 w-3.5 text-[#0077B6]" aria-hidden="true" />
+                            Entrega: {booking.estimated_delivery}
+                          </span>
+                          <span className="inline-flex items-center gap-1 font-mono font-semibold text-[#023E8A]">
+                            <QrCode className="h-3.5 w-3.5 text-[#0077B6]" aria-hidden="true" />
+                            {booking.pickup_qr_code}
+                          </span>
+                        </div>
+
+                        <p className="text-xs text-[#4A5872]">
+                          {booking.bike_brand}
+                          {booking.bike_model ? ` ${booking.bike_model}` : ""} ·{" "}
+                          {bikeTypeLabel}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-3 border-t border-[#E6EFF6] pt-4">
+                        <span className="font-[family-name:var(--font-display)] text-lg font-extrabold text-[#023E8A]">
+                          {formatClp(booking.price_clp)}
+                        </span>
+                        <Link
+                          href={`/mi-reserva/${booking.guest_token}`}
+                          className={cn(
+                            buttonVariants({ variant: "primary", size: "sm" })
+                          )}
+                        >
+                          Gestionar / Ver QR
+                        </Link>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </section>
       )}
 
@@ -858,20 +1001,68 @@ export function MiPerfilTabs({
             )}
           </div>
 
-          <div className="rounded-2xl border border-[#E6EFF6] bg-[#F7FBFE] p-8 text-center space-y-3">
-            <p className="text-base font-bold text-[#023E8A]">
-              Aún no registras visitas completadas
-            </p>
-            <p className="mx-auto max-w-md text-sm text-[#4A5872]">
-              Cuando retires una bicicleta con código QR en un taller icibici (Fases 3 y 4), aquí aparecerá el detalle de cada atención, incluso si archivas la bicicleta después.
-            </p>
-            <Link
-              href="/buscar"
-              className={cn(buttonVariants({ variant: "primary", size: "md" }))}
-            >
-              Buscar talleres disponibles
-            </Link>
-          </div>
+          {filteredPastBookings.length === 0 ? (
+            <div className="rounded-2xl border border-[#E6EFF6] bg-[#F7FBFE] p-8 text-center space-y-3">
+              <p className="text-base font-bold text-[#023E8A]">
+                Aún no registras visitas o cancelaciones en este filtro
+              </p>
+              <p className="mx-auto max-w-md text-sm text-[#4A5872]">
+                Cuando completes o canceles una atención, aquí aparecerá el detalle de cada visita, incluso si archivas la bicicleta después.
+              </p>
+              <Link
+                href="/buscar"
+                className={cn(buttonVariants({ variant: "primary", size: "md" }))}
+              >
+                Buscar talleres disponibles
+              </Link>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {filteredPastBookings.map((booking) => {
+                const meta =
+                  BOOKING_STATUS_META[booking.status as BookingStatus] ??
+                  BOOKING_STATUS_META.completed;
+                return (
+                  <article
+                    key={booking.id}
+                    className="flex flex-col justify-between gap-4 rounded-2xl border border-[#E6EFF6] bg-[#F7FBFE] p-4 sm:flex-row sm:items-center"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-bold text-[#0077B6]">
+                          {booking.booking_code}
+                        </span>
+                        <Badge variant={meta.variant}>{meta.label}</Badge>
+                      </div>
+                      <p className="text-sm font-bold text-[#023E8A]">
+                        {booking.service_label} · {booking.workshop_name}
+                      </p>
+                      <p className="text-xs text-[#4A5872]">
+                        {formatBookingDate(booking.scheduled_date)}{" "}
+                        {formatBookingTime(booking.scheduled_time)} ·{" "}
+                        {booking.bike_brand}
+                        {booking.bike_model ? ` ${booking.bike_model}` : ""}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-4">
+                      <span className="font-bold text-[#023E8A]">
+                        {formatClp(booking.price_clp)}
+                      </span>
+                      <Link
+                        href={`/mi-reserva/${booking.guest_token}`}
+                        className={cn(
+                          buttonVariants({ variant: "outline", size: "sm" })
+                        )}
+                      >
+                        Ver detalle
+                      </Link>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
         </section>
       )}
 

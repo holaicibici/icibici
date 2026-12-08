@@ -1,0 +1,227 @@
+import { Suspense } from "react";
+import { io } from "next/cache";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
+import { Navbar } from "@/components/layout/Navbar";
+import { Footer } from "@/components/layout/Footer";
+import { BookingFlowClient } from "@/components/reservar/BookingFlowClient";
+import { SERVICES } from "@/lib/catalog";
+import { createClient } from "@/lib/supabase/server";
+
+interface ReservarPageProps {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{
+    servicio?: string;
+    tipo?: string;
+    frenos?: string;
+    transmision?: string;
+    bici?: string;
+  }>;
+}
+
+async function ReservarContent({ params, searchParams }: ReservarPageProps) {
+  await io();
+  const { slug } = await params;
+  const query = await searchParams;
+  const supabase = await createClient();
+
+  const { data: workshopRow } = await supabase
+    .from("workshops")
+    .select(
+      `
+      id,
+      slug,
+      name,
+      commune_slug,
+      address,
+      rating_avg,
+      review_count,
+      min_advance_hours,
+      supported_bike_types,
+      supported_brakes,
+      supported_drivetrains,
+      workshop_services(
+        service_slug,
+        price_clp,
+        estimated_delivery,
+        includes_description,
+        active
+      )
+    `
+    )
+    .eq("slug", slug)
+    .eq("status", "approved")
+    .maybeSingle();
+
+  if (!workshopRow) {
+    notFound();
+  }
+
+  const activeServices = (workshopRow.workshop_services ?? []).filter(
+    (s) => s.active
+  );
+  if (activeServices.length === 0) {
+    notFound();
+  }
+
+  const requestedSlug = query.servicio || "mantencion-general";
+  const matchedService =
+    activeServices.find((s) => s.service_slug === requestedSlug) ??
+    activeServices[0];
+  const serviceCatalogMeta = SERVICES.find(
+    (s) => s.slug === matchedService.service_slug
+  );
+
+  const [{ data: slotRows }, { data: authData }] = await Promise.all([
+    supabase.rpc("get_workshop_available_slots", {
+      p_workshop_id: workshopRow.id,
+      p_days: 14,
+    }),
+    supabase.auth.getUser(),
+  ]);
+
+  const user = authData.user;
+  let initialProfile = {
+    fullName: "",
+    email: "",
+    phone: "",
+    preferredChannel: "email",
+  };
+  let savedBikes: {
+    id: number;
+    nickname: string | null;
+    brand: string;
+    model: string | null;
+    bike_type_slug: string;
+    brake_type: string;
+    drivetrain_type: string;
+  }[] = [];
+
+  if (user) {
+    const [{ data: profileRow }, { data: bikeRows }] = await Promise.all([
+      supabase
+        .from("profiles")
+        .select("full_name, phone, preferred_notification_channel")
+        .eq("id", user.id)
+        .maybeSingle(),
+      supabase
+        .from("bikes")
+        .select(
+          "id, nickname, brand, model, bike_type_slug, brake_type, drivetrain_type"
+        )
+        .eq("user_id", user.id)
+        .is("archived_at", null)
+        .order("created_at", { ascending: false }),
+    ]);
+
+    const metaName =
+      typeof user.user_metadata?.full_name === "string"
+        ? user.user_metadata.full_name
+        : "";
+    const metaPhone =
+      typeof user.user_metadata?.phone === "string"
+        ? user.user_metadata.phone
+        : "";
+
+    initialProfile = {
+      fullName: profileRow?.full_name || metaName,
+      email: user.email ?? "",
+      phone: profileRow?.phone || metaPhone,
+      preferredChannel: profileRow?.preferred_notification_channel || "email",
+    };
+    savedBikes = bikeRows ?? [];
+  }
+
+  const nextUrlParams = new URLSearchParams();
+  nextUrlParams.set("servicio", matchedService.service_slug);
+  if (query.tipo) nextUrlParams.set("tipo", query.tipo);
+  if (query.frenos) nextUrlParams.set("frenos", query.frenos);
+  if (query.transmision) nextUrlParams.set("transmision", query.transmision);
+  if (query.bici) nextUrlParams.set("bici", query.bici);
+  const loginNextUrl = `/reservar/${workshopRow.slug}?${nextUrlParams.toString()}`;
+
+  const parsedBikeId =
+    query.bici && Number.isInteger(Number(query.bici))
+      ? Number(query.bici)
+      : null;
+
+  return (
+    <div className="space-y-6">
+      <div className="space-y-1.5">
+        <h1 className="text-3xl font-extrabold tracking-tight text-[#023E8A] sm:text-4xl">
+          Reserva tu hora en {workshopRow.name}
+        </h1>
+        <p className="text-sm text-[#4A5872] sm:text-base">
+          {serviceCatalogMeta?.label ?? matchedService.service_slug} · Confirmación inmediata según cupos disponibles.
+        </p>
+      </div>
+
+      <BookingFlowClient
+      workshop={{
+        id: workshopRow.id,
+        slug: workshopRow.slug,
+        name: workshopRow.name,
+        communeSlug: workshopRow.commune_slug,
+        address: workshopRow.address,
+        ratingAvg: Number(workshopRow.rating_avg),
+        reviewCount: workshopRow.review_count,
+        minAdvanceHours: workshopRow.min_advance_hours,
+        supportedBikeTypes: workshopRow.supported_bike_types,
+        supportedBrakes: workshopRow.supported_brakes,
+        supportedDrivetrains: workshopRow.supported_drivetrains,
+      }}
+      service={{
+        slug: matchedService.service_slug,
+        label: serviceCatalogMeta?.label ?? matchedService.service_slug,
+        priceClp: matchedService.price_clp,
+        estimatedDelivery: matchedService.estimated_delivery,
+        includesDescription: matchedService.includes_description,
+      }}
+      availableSlots={slotRows ?? []}
+      isAuthenticated={Boolean(user)}
+      initialProfile={initialProfile}
+      savedBikes={savedBikes}
+      initialBikeId={parsedBikeId}
+      initialTipo={query.tipo || ""}
+      initialFrenos={query.frenos || ""}
+      initialTransmision={query.transmision || ""}
+      loginNextUrl={loginNextUrl}
+    />
+    </div>
+  );
+}
+
+export default function ReservarPage({ params, searchParams }: ReservarPageProps) {
+  return (
+    <div className="flex min-h-screen flex-col bg-[#F7FBFE]">
+      <Navbar />
+
+      <main className="flex-1 py-8 sm:py-12">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-6">
+          <div>
+            <Link
+              href="/buscar"
+              className="inline-flex items-center gap-2 text-sm font-semibold text-[#0077B6] hover:text-[#023E8A]"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              Volver a talleres
+            </Link>
+          </div>
+
+          <Suspense
+            fallback={
+              <div className="rounded-3xl border border-[#ADE8F4] bg-white p-8 text-sm text-[#4A5872]">
+                Cargando agenda del taller...
+              </div>
+            }
+          >
+            <ReservarContent params={params} searchParams={searchParams} />
+          </Suspense>
+        </div>
+      </main>
+
+      <Footer />
+    </div>
+  );
+}
