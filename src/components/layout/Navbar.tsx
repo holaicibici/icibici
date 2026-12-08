@@ -2,8 +2,11 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { LayoutGroup, motion } from "motion/react";
 import { LogOut, Menu, User, X } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
+import { MagneticButton } from "@/components/motion/MagneticButton";
+import { TACTILE_SPRING } from "@/components/motion/presets";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
@@ -70,6 +73,7 @@ export function IcibiciLogo({ dark = false }: { dark?: boolean }) {
 
 export function Navbar() {
   const [mobileOpen, setMobileOpen] = React.useState(false);
+  const [hoveredNav, setHoveredNav] = React.useState<string | null>(null);
   const [sessionUser, setSessionUser] = React.useState<SessionNavUser | null>(null);
   const [authLoaded, setAuthLoaded] = React.useState(false);
 
@@ -135,32 +139,44 @@ export function Navbar() {
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-8">
         <IcibiciLogo />
 
-        <nav aria-label="Navegación principal" className="hidden items-center gap-6 lg:flex">
-          <Link
-            href="/#como-funciona"
-            className="whitespace-nowrap text-sm font-medium text-[#4A5872] transition-colors hover:text-[#023E8A]"
+        <LayoutGroup id="navbar-desktop-links">
+          <nav
+            aria-label="Navegación principal"
+            onMouseLeave={() => setHoveredNav(null)}
+            className="hidden items-center gap-1 lg:flex"
           >
-            Cómo funciona
-          </Link>
-          <Link
-            href="/#servicios"
-            className="whitespace-nowrap text-sm font-medium text-[#4A5872] transition-colors hover:text-[#023E8A]"
-          >
-            Servicios
-          </Link>
-          <Link
-            href="/#preguntas-frecuentes"
-            className="whitespace-nowrap text-sm font-medium text-[#4A5872] transition-colors hover:text-[#023E8A]"
-          >
-            Preguntas frecuentes
-          </Link>
-          <Link
-            href="/para-talleres"
-            className="whitespace-nowrap text-sm font-medium text-[#0077B6] transition-colors hover:text-[#023E8A]"
-          >
-            ¿Tienes un taller?
-          </Link>
-        </nav>
+            {[
+              { href: "/#como-funciona", label: "Cómo funciona", accent: false },
+              { href: "/#servicios", label: "Servicios", accent: false },
+              { href: "/#preguntas-frecuentes", label: "Preguntas frecuentes", accent: false },
+              { href: "/para-talleres", label: "¿Tienes un taller?", accent: true },
+            ].map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                onMouseEnter={() => setHoveredNav(item.href)}
+                onFocus={() => setHoveredNav(item.href)}
+                onBlur={() => setHoveredNav(null)}
+                className={cn(
+                  "relative whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-medium transition-colors",
+                  item.accent
+                    ? "text-[#0077B6] hover:text-[#023E8A]"
+                    : "text-[#4A5872] hover:text-[#023E8A]"
+                )}
+              >
+                {hoveredNav === item.href && (
+                  <motion.span
+                    layoutId="nav-active-pill"
+                    transition={TACTILE_SPRING}
+                    className="absolute inset-0 rounded-full bg-[#CAF0F8]/70"
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="relative z-10">{item.label}</span>
+              </Link>
+            ))}
+          </nav>
+        </LayoutGroup>
 
         <div className="hidden shrink-0 items-center gap-2.5 lg:flex">
           {!authLoaded ? (
@@ -218,12 +234,14 @@ export function Navbar() {
               >
                 Ingresar
               </Link>
-              <Link
+              <MagneticButton
                 href="/registro"
-                className={cn(buttonVariants({ variant: "primary", size: "sm" }), "whitespace-nowrap shrink-0 text-sm px-5")}
-              >
-                Crear cuenta
-              </Link>
+                label="Crear cuenta"
+                variant="primary"
+                size="sm"
+                magneticRange={4}
+                className="whitespace-nowrap shrink-0 text-sm px-5"
+              />
             </>
           )}
         </div>

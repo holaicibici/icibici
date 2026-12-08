@@ -2,8 +2,10 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { SERVICE_GROUPS } from "@/lib/catalog";
-import { buttonVariants } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { CurtainMedia } from "@/components/motion/CurtainMedia";
+import { MagneticButton } from "@/components/motion/MagneticButton";
+import { EditorialFade, MaskedLines } from "@/components/motion/MaskedReveal";
+import { SpotlightCard } from "@/components/motion/SpotlightCard";
 
 const CATEGORY_IMAGES: Record<string, { src: string; alt: string }> = {
   mantencion: {
@@ -34,44 +36,55 @@ export function ServicesCatalogSection() {
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
           <div className="max-w-xl space-y-2">
-            <h2 className="text-3xl font-extrabold tracking-tight text-[#023E8A] sm:text-4xl">
-              Catálogo de servicios
-            </h2>
-            <p className="text-base text-[#4A5872]">
-              Tarifas comparables con IVA incluido en todos los talleres.
-            </p>
+            <MaskedLines
+              as="h2"
+              inView
+              lines={["Catálogo de servicios"]}
+              className="text-3xl font-extrabold tracking-tight text-[#023E8A] sm:text-4xl"
+            />
+            <EditorialFade delay={0.1}>
+              <p className="text-base text-[#4A5872]">
+                Tarifas comparables con IVA incluido en todos los talleres.
+              </p>
+            </EditorialFade>
           </div>
 
-          <Link
+          <MagneticButton
             href="/buscar"
-            className={cn(buttonVariants({ variant: "primary", size: "lg" }), "shrink-0")}
-          >
-            Buscar en mi comuna
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
+            label="Buscar en mi comuna"
+            rightIcon={<ArrowRight className="h-4 w-4" aria-hidden="true" />}
+            variant="primary"
+            size="lg"
+            className="shrink-0"
+          />
         </div>
 
         <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {SERVICE_GROUPS.map((group) => {
+          {SERVICE_GROUPS.map((group, idx) => {
             const media = CATEGORY_IMAGES[group.slug] ?? {
               src: "/images/eval-trabajo.jpg",
               alt: group.category,
             };
 
             return (
-              <div
+              <SpotlightCard
                 key={group.slug}
-                className="group flex flex-col overflow-hidden rounded-3xl border border-[#E6EFF6] bg-white transition-shadow duration-200 hover:shadow-[0_14px_34px_rgba(2,62,138,0.08)]"
+                delay={idx * 0.06}
+                className="flex flex-col overflow-hidden rounded-3xl border border-[#E6EFF6] bg-white transition-shadow duration-200 hover:shadow-[0_14px_34px_rgba(2,62,138,0.08)]"
               >
-                <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#CAF0F8]">
+                <CurtainMedia
+                  radius="0px"
+                  delay={idx * 0.05}
+                  className="aspect-[16/10] w-full bg-[#CAF0F8]"
+                >
                   <Image
                     src={media.src}
                     alt={media.alt}
                     fill
                     sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                    className="object-cover transition-transform duration-500 group-hover:scale-105"
+                    className="object-cover"
                   />
-                </div>
+                </CurtainMedia>
 
                 <div className="flex flex-1 flex-col p-6">
                   <h3 className="text-xl font-bold text-[#023E8A]">{group.category}</h3>
@@ -92,7 +105,7 @@ export function ServicesCatalogSection() {
                             </p>
                           </div>
                           <ArrowRight
-                            className="h-4 w-4 shrink-0 text-[#0077B6] transition-transform duration-200 group-hover/link:translate-x-0.5"
+                            className="h-4 w-4 shrink-0 text-[#0077B6] transition-transform duration-200 group-hover/link:translate-x-1"
                             aria-hidden="true"
                           />
                         </Link>
@@ -100,7 +113,7 @@ export function ServicesCatalogSection() {
                     ))}
                   </ul>
                 </div>
-              </div>
+              </SpotlightCard>
             );
           })}
         </div>

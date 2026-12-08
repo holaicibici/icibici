@@ -1,5 +1,12 @@
 {
   "skills": {
+    "framer-motion-animator": {
+      "commit": "79ea6af485698b31060b63f0066f712560757b29",
+      "computedHash": "2f47c7af86096e9fe96c15d4e9e0b5e3462dcd549796402366e62343e4884c32",
+      "skillPath": "frontend/framer-motion-animator/SKILL.md",
+      "source": "patricio0312rev/skills",
+      "sourceType": "github"
+    },
     "ui-ux-pro-max": {
       "commit": "ad81b313fe9708039bde40a286605540bab736e9",
       "computedHash": "608f852279c8d796c1e59ddb5a020c1d4f50918d4fea47fe0a8bc6571729cf59",

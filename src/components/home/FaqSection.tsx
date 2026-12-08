@@ -1,4 +1,5 @@
 import { Accordion, type AccordionItemData } from "@/components/ui/accordion";
+import { MaskedLines } from "@/components/motion/MaskedReveal";
 
 const FAQ_ITEMS: AccordionItemData[] = [
   {
@@ -46,9 +47,12 @@ export function FaqSection() {
       className="border-t border-[#E6EFF6] bg-[#F7FBFE] py-20 sm:py-28"
     >
       <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
-        <h2 className="mb-10 text-center text-3xl font-bold tracking-tight text-[#023E8A] sm:text-4xl">
-          Preguntas frecuentes
-        </h2>
+        <MaskedLines
+          as="h2"
+          inView
+          lines={["Preguntas frecuentes"]}
+          className="mb-10 text-center text-3xl font-bold tracking-tight text-[#023E8A] sm:text-4xl"
+        />
 
         <Accordion items={FAQ_ITEMS} defaultOpenId="cuenta-obligatoria" />
       </div>

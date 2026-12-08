@@ -1,5 +1,6 @@
-import Image from "next/image";
 import { EVALUATION_DIMENSIONS } from "@/lib/catalog";
+import { EditorialFade, MaskedLines } from "@/components/motion/MaskedReveal";
+import { PhotoRevealCard } from "@/components/motion/SpotlightCard";
 
 const DIMENSION_IMAGES: Record<string, { src: string; alt: string }> = {
   punctuality: {
@@ -29,12 +30,17 @@ export function VerifiedRatingsSection() {
     <section className="bg-white py-20 sm:py-28">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
-          <h2 className="max-w-xl text-3xl font-extrabold tracking-tight text-[#023E8A] sm:text-4xl">
-            Evaluaciones verificadas tras cada retiro
-          </h2>
-          <p className="max-w-md text-sm leading-relaxed text-[#4A5872] sm:text-base">
-            Solo califica quien retiró con código QR. Cada taller se evalúa del 1 al 5 en cinco criterios.
-          </p>
+          <MaskedLines
+            as="h2"
+            inView
+            lines={["Evaluaciones verificadas", "tras cada retiro"]}
+            className="max-w-xl text-3xl font-extrabold tracking-tight text-[#023E8A] sm:text-4xl"
+          />
+          <EditorialFade delay={0.1}>
+            <p className="max-w-md text-sm leading-relaxed text-[#4A5872] sm:text-base">
+              Solo califica quien retiró con código QR. Cada taller se evalúa del 1 al 5 en cinco criterios.
+            </p>
+          </EditorialFade>
         </div>
 
         <div className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
@@ -45,22 +51,16 @@ export function VerifiedRatingsSection() {
             };
 
             return (
-              <article
+              <PhotoRevealCard
                 key={dim.key}
-                className="group relative flex min-h-[320px] flex-col justify-between overflow-hidden rounded-3xl bg-[#023E8A] p-5 text-white"
+                imageSrc={media.src}
+                imageAlt={media.alt}
+                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 20vw"
+                scrimClassName="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/20"
+                spotlightColor="rgba(144, 224, 239, 0.5)"
+                delay={idx * 0.06}
+                className="flex min-h-[320px] flex-col justify-between rounded-3xl bg-[#023E8A] p-5 text-white"
               >
-                <Image
-                  src={media.src}
-                  alt={media.alt}
-                  fill
-                  sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 20vw"
-                  className="object-cover transition-transform duration-500 group-hover:scale-105"
-                />
-                <div
-                  aria-hidden="true"
-                  className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/20"
-                />
-
                 <span className="relative z-10 text-xs font-bold tracking-widest text-white/85">
                   0{idx + 1}
                 </span>
@@ -73,7 +73,7 @@ export function VerifiedRatingsSection() {
                     {dim.description}
                   </p>
                 </div>
-              </article>
+              </PhotoRevealCard>
             );
           })}
         </div>

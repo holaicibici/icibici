@@ -2,6 +2,8 @@
 
 import * as React from "react";
 import { ChevronDown } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { EDITORIAL_EASE, TACTILE_SPRING } from "@/components/motion/presets";
 import { cn } from "@/lib/utils";
 
 export interface AccordionItemData {
@@ -16,6 +18,7 @@ interface AccordionProps {
 }
 
 export function Accordion({ items, defaultOpenId }: AccordionProps) {
+  const prefersReduced = useReducedMotion();
   const [openId, setOpenId] = React.useState<string | null>(
     defaultOpenId ?? items[0]?.id ?? null
   );
@@ -37,28 +40,46 @@ export function Accordion({ items, defaultOpenId }: AccordionProps) {
               <span>{item.question}</span>
               <span
                 className={cn(
-                  "flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#ADE8F4] bg-[#CAF0F8]/50 text-[#023E8A] transition-transform duration-200",
-                  isOpen && "rotate-180 bg-[#023E8A] text-white border-[#023E8A]"
+                  "flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition-colors duration-200",
+                  isOpen
+                    ? "border-[#023E8A] bg-[#023E8A] text-white"
+                    : "border-[#ADE8F4] bg-[#CAF0F8]/50 text-[#023E8A]"
                 )}
               >
-                <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                <motion.span
+                  animate={{ rotate: isOpen ? 180 : 0 }}
+                  transition={prefersReduced ? { duration: 0 } : TACTILE_SPRING}
+                  className="inline-flex"
+                >
+                  <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                </motion.span>
               </span>
             </button>
-            <div
-              id={`faq-panel-${item.id}`}
-              role="region"
-              aria-labelledby={`faq-trigger-${item.id}`}
-              className={cn(
-                "grid transition-all duration-200 ease-out",
-                isOpen ? "grid-rows-[1fr] pb-5 opacity-100" : "grid-rows-[0fr] opacity-0"
+            <AnimatePresence initial={false}>
+              {isOpen && (
+                <motion.div
+                  id={`faq-panel-${item.id}`}
+                  role="region"
+                  aria-labelledby={`faq-trigger-${item.id}`}
+                  initial={
+                    prefersReduced ? { opacity: 1 } : { opacity: 0, y: -8 }
+                  }
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={
+                    prefersReduced ? { opacity: 0 } : { opacity: 0, y: -6 }
+                  }
+                  transition={{
+                    duration: prefersReduced ? 0 : 0.26,
+                    ease: EDITORIAL_EASE,
+                  }}
+                  className="pb-5"
+                >
+                  <p className="text-sm leading-relaxed text-[#4A5872] sm:text-base">
+                    {item.answer}
+                  </p>
+                </motion.div>
               )}
-            >
-              <div className="overflow-hidden">
-                <p className="text-sm leading-relaxed text-[#4A5872] sm:text-base">
-                  {item.answer}
-                </p>
-              </div>
-            </div>
+            </AnimatePresence>
           </div>
         );
       })}
