@@ -2,19 +2,10 @@
 
 import * as React from "react";
 import Link from "next/link";
-import {
-  motion,
-  useMotionValue,
-  useReducedMotion,
-  useSpring,
-} from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { buttonVariants, type ButtonProps } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import {
-  EDITORIAL_EASE,
-  MAGNETIC_SPRING,
-  TACTILE_SPRING,
-} from "@/components/motion/presets";
+import { EDITORIAL_EASE, TACTILE_SPRING } from "@/components/motion/presets";
 
 interface MagneticButtonBaseProps {
   label: string;
@@ -23,8 +14,6 @@ interface MagneticButtonBaseProps {
   variant?: ButtonProps["variant"];
   size?: ButtonProps["size"];
   className?: string;
-  /** Max magnetic pull in pixels (default: 6) */
-  magneticRange?: number;
   ariaLabel?: string;
 }
 
@@ -51,33 +40,11 @@ export function MagneticButton({
   variant = "primary",
   size = "lg",
   className,
-  magneticRange = 6,
   ariaLabel,
   ...rest
 }: MagneticButtonProps) {
   const prefersReduced = useReducedMotion();
-  const wrapperRef = React.useRef<HTMLDivElement>(null);
   const [hovered, setHovered] = React.useState(false);
-
-  const rawX = useMotionValue(0);
-  const rawY = useMotionValue(0);
-  const x = useSpring(rawX, MAGNETIC_SPRING);
-  const y = useSpring(rawY, MAGNETIC_SPRING);
-
-  function handleMouseMove(e: React.MouseEvent<HTMLDivElement>) {
-    if (prefersReduced || !wrapperRef.current) return;
-    const rect = wrapperRef.current.getBoundingClientRect();
-    const relX = (e.clientX - rect.left) / rect.width - 0.5;
-    const relY = (e.clientY - rect.top) / rect.height - 0.5;
-    rawX.set(relX * magneticRange * 2);
-    rawY.set(relY * magneticRange * 2);
-  }
-
-  function handleMouseLeave() {
-    setHovered(false);
-    rawX.set(0);
-    rawY.set(0);
-  }
 
   const innerContent = (
     <>
@@ -128,11 +95,8 @@ export function MagneticButton({
 
   return (
     <motion.div
-      ref={wrapperRef}
-      style={prefersReduced ? undefined : { x, y }}
-      onMouseMove={handleMouseMove}
       onMouseEnter={() => setHovered(true)}
-      onMouseLeave={handleMouseLeave}
+      onMouseLeave={() => setHovered(false)}
       whileTap={prefersReduced ? undefined : { scale: 0.97 }}
       transition={TACTILE_SPRING}
       className={cn(

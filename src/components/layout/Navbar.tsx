@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { LayoutGroup, motion } from "motion/react";
 import { LogOut, Menu, User, X } from "lucide-react";
@@ -32,41 +33,23 @@ export function IcibiciLogo({ dark = false }: { dark?: boolean }) {
   return (
     <Link
       href="/"
-      className="inline-flex shrink-0 items-center gap-2.5 group focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0077B6] rounded-lg"
+      aria-label="icibici - Inicio"
+      className={cn(
+        "inline-flex shrink-0 items-center rounded-xl transition-opacity duration-150 hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0077B6]",
+        dark && "rounded-xl bg-white px-2.5 py-1"
+      )}
     >
-      <span
+      <Image
+        src="/logo_icibici.png"
+        alt="icibici"
+        width={582}
+        height={402}
+        priority
         className={cn(
-          "flex h-9 w-9 items-center justify-center rounded-xl transition-transform duration-150 group-hover:scale-105",
-          dark ? "bg-[#00B4D8] text-[#023E8A]" : "bg-[#023E8A] text-white"
+          "h-11 w-auto object-contain sm:h-12",
+          !dark && "mix-blend-multiply"
         )}
-      >
-        <svg
-          width="20"
-          height="20"
-          viewBox="0 0 24 24"
-          fill="none"
-          aria-hidden="true"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <circle cx="6.5" cy="16.5" r="3.5" stroke="currentColor" strokeWidth="2" />
-          <circle cx="17.5" cy="16.5" r="3.5" stroke="currentColor" strokeWidth="2" />
-          <path
-            d="M6.5 16.5L10.5 9.5H14.5L17.5 16.5M10.5 9.5L8.5 6.5H6M14.5 9.5L15.5 7H17.5"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      </span>
-      <span
-        className={cn(
-          "font-[family-name:var(--font-display)] text-2xl font-extrabold tracking-tight",
-          dark ? "text-white" : "text-[#023E8A]"
-        )}
-      >
-        icibici
-      </span>
+      />
     </Link>
   );
 }
@@ -135,8 +118,8 @@ export function Navbar() {
   }, []);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#ADE8F4]/70 bg-white/90 backdrop-blur-md">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-40 border-b border-[#ADE8F4]/70 bg-white/95 backdrop-blur-md">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-2.5 sm:px-6 lg:px-8">
         <IcibiciLogo />
 
         <LayoutGroup id="navbar-desktop-links">
@@ -239,7 +222,6 @@ export function Navbar() {
                 label="Crear cuenta"
                 variant="primary"
                 size="sm"
-                magneticRange={4}
                 className="whitespace-nowrap shrink-0 text-sm px-5"
               />
             </>
