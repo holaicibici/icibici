@@ -15,7 +15,14 @@ import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { SearchFilterBar } from "@/components/buscar/SearchFilterBar";
 import { buttonVariants } from "@/components/ui/button";
-import { BIKE_TYPES, COMMUNES, SERVICES, formatClp } from "@/lib/catalog";
+import {
+  BIKE_TYPES,
+  COMMUNES,
+  SERVICES,
+  formatClp,
+  normalizeLocationText,
+  resolveCommuneSlug,
+} from "@/lib/catalog";
 import { formatBookingDate, formatBookingTime } from "@/lib/bookings";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
@@ -24,6 +31,7 @@ interface BuscarPageProps {
   searchParams: Promise<{
     servicio?: string;
     comuna?: string;
+    ubicacion?: string;
     tipo?: string;
     frenos?: string;
     transmision?: string;
@@ -59,7 +67,10 @@ async function BuscarResults({ searchParams }: BuscarPageProps) {
   const supabase = await createClient();
 
   const servicioSlug = params.servicio || "mantencion-general";
-  const comunaSlug = params.comuna || "";
+  const rawUbicacion = params.ubicacion?.trim() || "";
+  const comunaSlug =
+    params.comuna || (rawUbicacion ? (resolveCommuneSlug(rawUbicacion) ?? "") : "");
+  const ubicacionFilter = comunaSlug ? "" : rawUbicacion;
   let tipoSlug = params.tipo || "";
   let frenos = params.frenos || "";
   let transmision = params.transmision || "";
@@ -144,7 +155,7 @@ async function BuscarResults({ searchParams }: BuscarPageProps) {
 
   const { data: workshopRows } = await query;
 
-  const baseWorkshops: WorkshopWithService[] = (workshopRows ?? [])
+  const baseWorkshopsAll: WorkshopWithService[] = (workshopRows ?? [])
     .map((row): WorkshopWithService | null => {
       const servicesArr = Array.isArray(row.workshop_services)
         ? row.workshop_services
@@ -173,6 +184,27 @@ async function BuscarResults({ searchParams }: BuscarPageProps) {
       };
     })
     .filter((w): w is WorkshopWithService => w !== null);
+
+  const normalizedUbicacion = ubicacionFilter
+    ? normalizeLocationText(ubicacionFilter)
+    : "";
+  const isBroadLocationQuery =
+    !normalizedUbicacion ||
+    normalizedUbicacion === "santiago" ||
+    normalizedUbicacion === "rm" ||
+    normalizedUbicacion.includes("metropolitana");
+
+  const baseWorkshops = isBroadLocationQuery
+    ? baseWorkshopsAll
+    : baseWorkshopsAll.filter((workshop) => {
+        const communeLabel =
+          COMMUNES.find((c) => c.slug === workshop.commune_slug)?.label ??
+          workshop.commune_slug;
+        const searchable = normalizeLocationText(
+          `${workshop.address} ${workshop.name} ${communeLabel}`
+        );
+        return searchable.includes(normalizedUbicacion);
+      });
 
   const enrichedWorkshops = await Promise.all(
     baseWorkshops.map(async (workshop) => {
@@ -223,7 +255,11 @@ async function BuscarResults({ searchParams }: BuscarPageProps) {
       <div className="space-y-2">
         <h1 className="text-3xl font-extrabold tracking-tight text-[#023E8A] sm:text-4xl">
           {selectedService.label}
-          {selectedCommune ? ` en ${selectedCommune.label}` : " en Santiago"}
+          {selectedCommune
+            ? ` en ${selectedCommune.label}`
+            : ubicacionFilter
+              ? ` en "${ubicacionFilter}"`
+              : " en Santiago"}
           {selectedBikeType ? ` · ${selectedBikeType.label}` : ""}
         </h1>
         <p className="text-sm text-[#4A5872] sm:text-base">

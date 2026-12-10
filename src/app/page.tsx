@@ -4,7 +4,8 @@ import { HeroSection } from "@/components/home/HeroSection";
 import { HowItWorksSection } from "@/components/home/HowItWorksSection";
 import { BenefitsBentoSection } from "@/components/home/BenefitsBentoSection";
 import { ServicesCatalogSection } from "@/components/home/ServicesCatalogSection";
-import { VerifiedRatingsSection } from "@/components/home/VerifiedRatingsSection";
+// Sección oculta temporalmente por solicitud; mantener el componente para reactivarla cuando se requiera.
+// import { VerifiedRatingsSection } from "@/components/home/VerifiedRatingsSection";
 import { FaqSection } from "@/components/home/FaqSection";
 import { FinalCtaSection } from "@/components/home/FinalCtaSection";
 
@@ -17,7 +18,7 @@ export default function HomePage() {
         <HowItWorksSection />
         <BenefitsBentoSection />
         <ServicesCatalogSection />
-        <VerifiedRatingsSection />
+        {/* <VerifiedRatingsSection /> */}
         <FaqSection />
         <FinalCtaSection />
       </main>

@@ -425,3 +425,50 @@ export function formatClp(amount: number): string {
     maximumFractionDigits: 0,
   }).format(amount);
 }
+
+export function normalizeLocationText(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+}
+
+export function resolveCommuneSlug(input: string): string | null {
+  const normalized = normalizeLocationText(input);
+  if (
+    !normalized ||
+    normalized === "santiago" ||
+    normalized === "rm" ||
+    normalized === "region metropolitana"
+  ) {
+    return null;
+  }
+
+  for (const commune of COMMUNES) {
+    const normLabel = normalizeLocationText(commune.label);
+    const slugSpaced = commune.slug.replace(/-/g, " ");
+    if (
+      normalized === normLabel ||
+      normalized === commune.slug ||
+      normalized === slugSpaced
+    ) {
+      return commune.slug;
+    }
+  }
+
+  for (const commune of COMMUNES) {
+    const normLabel = normalizeLocationText(commune.label);
+    const slugSpaced = commune.slug.replace(/-/g, " ");
+    if (
+      normalized.includes(normLabel) ||
+      normalized.includes(slugSpaced) ||
+      (normalized.length >= 4 &&
+        (normLabel.includes(normalized) || slugSpaced.includes(normalized)))
+    ) {
+      return commune.slug;
+    }
+  }
+
+  return null;
+}
