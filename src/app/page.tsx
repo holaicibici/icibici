@@ -3,8 +3,9 @@ import { Footer } from "@/components/layout/Footer";
 import { HeroSection } from "@/components/home/HeroSection";
 import { HowItWorksSection } from "@/components/home/HowItWorksSection";
 import { BenefitsBentoSection } from "@/components/home/BenefitsBentoSection";
-import { ServicesCatalogSection } from "@/components/home/ServicesCatalogSection";
-// Sección oculta temporalmente por solicitud; mantener el componente para reactivarla cuando se requiera.
+import { FeaturedWorkshopsSection } from "@/components/home/FeaturedWorkshopsSection";
+// Secciones ocultas temporalmente por solicitud; mantener los componentes para reactivarlas cuando se requiera.
+// import { ServicesCatalogSection } from "@/components/home/ServicesCatalogSection";
 // import { VerifiedRatingsSection } from "@/components/home/VerifiedRatingsSection";
 import { FaqSection } from "@/components/home/FaqSection";
 import { FinalCtaSection } from "@/components/home/FinalCtaSection";
@@ -17,7 +18,8 @@ export default function HomePage() {
         <HeroSection />
         <HowItWorksSection />
         <BenefitsBentoSection />
-        <ServicesCatalogSection />
+        {/* <ServicesCatalogSection /> */}
+        <FeaturedWorkshopsSection />
         {/* <VerifiedRatingsSection /> */}
         <FaqSection />
         <FinalCtaSection />

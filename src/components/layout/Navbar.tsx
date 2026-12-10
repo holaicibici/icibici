@@ -130,7 +130,7 @@ export function Navbar() {
           >
             {[
               { href: "/#como-funciona", label: "Cómo funciona", accent: false },
-              { href: "/#servicios", label: "Servicios", accent: false },
+              { href: "/#talleres-destacados", label: "Talleres destacados", accent: false },
               { href: "/#preguntas-frecuentes", label: "Preguntas frecuentes", accent: false },
               { href: "/para-talleres", label: "¿Tienes un taller?", accent: true },
             ].map((item) => (
@@ -250,11 +250,11 @@ export function Navbar() {
               Cómo funciona
             </Link>
             <Link
-              href="/#servicios"
+              href="/#talleres-destacados"
               onClick={() => setMobileOpen(false)}
               className="rounded-lg px-3 py-2 text-sm font-medium text-[#0B132B] hover:bg-[#CAF0F8]/50"
             >
-              Servicios
+              Talleres destacados
             </Link>
             <Link
               href="/#preguntas-frecuentes"
