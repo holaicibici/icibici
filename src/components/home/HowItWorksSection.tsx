@@ -1,5 +1,6 @@
 import Image from "next/image";
-import { MaskedLines } from "@/components/motion/MaskedReveal";
+import { ShieldCheck } from "lucide-react";
+import { EditorialFade, MaskedLines } from "@/components/motion/MaskedReveal";
 import { SpotlightCard } from "@/components/motion/SpotlightCard";
 import { cn } from "@/lib/utils";
 
@@ -17,9 +18,9 @@ const STEPS: StepItem[] = [
   {
     id: "paso-1",
     number: "01",
-    title: "Filtra según tu bicicleta",
+    title: "Compara",
     description:
-      "Elige servicio, comuna y tipo de bicicleta. Verás solo talleres compatibles.",
+      "Elige servicio, comuna y tipo de bici. Te mostramos cuáles son los talleres compatibles, con tarifa y evaluación de otros ciclistas.",
     image: "/images/woman-cyclist.jpg",
     imageAlt: "Mujer ciclista sonriendo junto a su bicicleta en un día soleado",
     objectPosition: "object-[center_20%]",
@@ -27,9 +28,9 @@ const STEPS: StepItem[] = [
   {
     id: "paso-2",
     number: "02",
-    title: "Compara tarifa fija y horario",
+    title: "Reserva y paga en línea",
     description:
-      "Revisa precios con IVA incluido, plazo estimado y bloques disponibles.",
+      "El taller confirma tu hora. Reagenda o cancela gratis hasta 24 horas antes.",
     image: "/images/man-cyclist.jpg",
     imageAlt: "Ciclistas rodando en ruta bajo cielo despejado",
     objectPosition: "object-center",
@@ -37,9 +38,9 @@ const STEPS: StepItem[] = [
   {
     id: "paso-3",
     number: "03",
-    title: "Reserva y paga en línea",
+    title: "El mecánico revisa cada pieza",
     description:
-      "Hora confirmada al instante. Reagenda o cancela gratis hasta 24 horas antes.",
+      "Al terminar el servicio, el estado de cadena, frenos, transmisión y demás componentes queda guardado en la ficha de tu bici.",
     image: "/images/young-cyclists.jpg",
     imageAlt: "Jóvenes ciclistas pedaleando juntos y sonriendo",
     objectPosition: "object-[center_62%]",
@@ -47,9 +48,9 @@ const STEPS: StepItem[] = [
   {
     id: "paso-4",
     number: "04",
-    title: "Retira con código QR",
+    title: "Retírala y sal a rodar",
     description:
-      "Valida la entrega con tu QR, recibe el informe de piezas y evalúa al taller.",
+      "Recibes el código por WhatsApp o correo. Al retirar, puedes calificar al taller, y tu bici queda al día con su historial completo.",
     image: "/images/athlete-cycling.jpg",
     imageAlt: "Ciclistas deportistas conversando junto a sus bicicletas de ruta",
     objectPosition: "object-center",
@@ -60,13 +61,13 @@ export function HowItWorksSection() {
   return (
     <section
       id="como-funciona"
-      className="border-b border-[#E6EFF6] bg-white py-20 text-[#0B132B] sm:py-28"
+      className="bg-white py-20 text-[#0B132B] sm:py-28"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <MaskedLines
           as="h2"
           inView
-          lines={["Cómo funciona en 4 pasos"]}
+          lines={["4 pasos. Así de ICI."]}
           className="max-w-xl text-3xl font-extrabold tracking-tight text-[#023E8A] sm:text-4xl"
         />
 
@@ -101,6 +102,22 @@ export function HowItWorksSection() {
             </SpotlightCard>
           ))}
         </div>
+
+        <EditorialFade delay={0.12} className="mt-8">
+          <div className="flex flex-col gap-3 rounded-2xl border border-[#ADE8F4] bg-[#F7FBFE] px-6 py-5 sm:flex-row sm:items-start sm:gap-4 sm:px-7 sm:py-6">
+            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#CAF0F8] text-[#023E8A]">
+              <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div className="space-y-1">
+              <h3 className="text-base font-extrabold text-[#023E8A] sm:text-lg">
+                ¿Me pueden cobrar algo que no reservé?
+              </h3>
+              <p className="text-sm leading-relaxed text-[#4A5872] sm:text-base">
+                No sin tu aprobación. Si el mecánico encuentra algo más que reparar, te envía el servicio con su precio y tú decides si lo aceptas. Solo pagas lo que apruebas.
+              </p>
+            </div>
+          </div>
+        </EditorialFade>
       </div>
     </section>
   );

@@ -1,5 +1,4 @@
-import Image from "next/image";
-import { CurtainMedia } from "@/components/motion/CurtainMedia";
+import { CalendarCheck2, ClipboardList } from "lucide-react";
 import {
   MaskedLines,
   StaggerGroup,
@@ -14,90 +13,22 @@ export function BenefitsBentoSection() {
         <MaskedLines
           as="h2"
           inView
-          lines={["Precios claros y control en", "cada mantención"]}
+          lines={["Lo que icibici hace por ti", "(y por tu bici)"]}
           className="max-w-2xl text-3xl font-extrabold tracking-tight text-[#023E8A] sm:text-4xl"
         />
 
         <div className="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* Card 1: Compatible workshops + large photography */}
-          <SpotlightCard className="grid grid-cols-1 overflow-hidden rounded-3xl bg-[#F7FBFE] md:grid-cols-12 lg:col-span-7">
-            <div className="flex flex-col justify-between gap-6 p-7 sm:p-9 md:col-span-6">
-              <div className="space-y-3">
-                <h3 className="text-2xl font-bold leading-snug text-[#023E8A]">
-                  Talleres compatibles con tu bicicleta
-                </h3>
-                <p className="text-sm leading-relaxed text-[#4A5872]">
-                  Urbana, ruta, gravel, MTB, eléctrica o triatlón. Si no sabes los componentes, marca &ldquo;No sé&rdquo; y el mecánico completa tu ficha.
-                </p>
-              </div>
-              <p className="text-xs font-semibold text-[#0077B6]">
-                6 tipos de bicicleta
-              </p>
-            </div>
-            <CurtainMedia
-              radius="0px"
-              className="min-h-[260px] md:col-span-6"
-            >
-              <Image
-                src="/images/family-cycling.jpg"
-                alt="Familia paseando en bicicleta por un parque"
-                fill
-                sizes="(max-width: 768px) 100vw, 30vw"
-                className="object-cover"
-              />
-            </CurtainMedia>
-          </SpotlightCard>
-
-          {/* Card 2: Full-bleed photo card — Fixed rates */}
-          <PhotoRevealCard
-            imageSrc="/images/eval-trabajo.jpg"
-            imageAlt="Ajuste de transmisión y frenos en taller de bicicletas"
-            sizes="(max-width: 1024px) 100vw, 42vw"
-            scrimClassName="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent"
-            delay={0.06}
-            className="flex min-h-[300px] flex-col justify-end rounded-3xl lg:col-span-5"
-          >
-            <div className="relative z-10 p-7 sm:p-8 text-white">
-              <h3 className="text-2xl font-bold leading-snug">
-                Tarifas fijas con IVA incluido
-              </h3>
-              <p className="mt-2 text-sm leading-relaxed text-white/90">
-                Precio final visible antes de reservar. Cualquier adicional requiere tu aprobación.
-              </p>
-            </div>
-          </PhotoRevealCard>
-
-          {/* Card 3: Full-bleed photo card — QR delivery */}
-          <PhotoRevealCard
-            imageSrc="/images/eval-puntualidad.jpg"
-            imageAlt="Ciclista retirando su bicicleta lista en el taller"
-            sizes="(max-width: 1024px) 100vw, 42vw"
-            scrimClassName="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent"
-            delay={0.08}
-            className="flex min-h-[300px] flex-col justify-end rounded-3xl lg:col-span-5"
-          >
-            <div className="relative z-10 p-7 sm:p-8 text-white">
-              <h3 className="text-2xl font-bold leading-snug">
-                Retiro validado con código QR
-              </h3>
-              <p className="mt-2 text-sm leading-relaxed text-white/90">
-                Un código único respalda la entrega, actualiza tu historial y habilita tu evaluación.
-              </p>
-            </div>
-          </PhotoRevealCard>
-
-          {/* Card 4: Component status in #023E8A */}
+          {/* 1. Te avisamos antes de que tu bici falle */}
           <SpotlightCard
             spotlightColor="rgba(144, 224, 239, 0.5)"
-            delay={0.12}
             className="grid grid-cols-1 gap-6 rounded-3xl bg-[#023E8A] p-7 text-white sm:p-9 md:grid-cols-12 md:items-center lg:col-span-7"
           >
             <div className="space-y-3 md:col-span-7">
               <h3 className="text-2xl font-bold leading-snug text-white">
-                Informe de piezas en tu perfil
+                Te avisamos antes de que tu bici falle
               </h3>
               <p className="text-sm leading-relaxed text-[#CAF0F8]">
-                Tras cada visita, el mecánico registra el estado de las piezas clave para que sepas qué revisar después.
+                Cada vez que tu bici pasa por el taller, el mecánico revisa pieza por pieza. Nosotros llevamos la cuenta y te avisamos cuando toca cambiar la cadena, las pastillas o lo que venga, antes de que te deje botado en plena salida.
               </p>
             </div>
 
@@ -118,6 +49,80 @@ export function BenefitsBentoSection() {
                 <span className="font-semibold text-rose-300">Cambiar ahora</span>
               </StaggerItem>
             </StaggerGroup>
+          </SpotlightCard>
+
+          {/* 2. El precio que ves es el que pagas */}
+          <PhotoRevealCard
+            imageSrc="/images/eval-trabajo.jpg"
+            imageAlt="Ajuste de transmisión y frenos en taller de bicicletas"
+            sizes="(max-width: 1024px) 100vw, 42vw"
+            scrimClassName="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent"
+            delay={0.06}
+            className="flex min-h-[300px] flex-col justify-end rounded-3xl lg:col-span-5"
+          >
+            <div className="relative z-10 p-7 text-white sm:p-8">
+              <h3 className="text-2xl font-bold leading-snug">
+                El precio que ves es el que pagas
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-white/90">
+                Cada servicio tiene precio fijo, sin &ldquo;desde&rdquo; ni letra chica. Si el taller encuentra algo más, te pregunta antes de tocar tu bici.
+              </p>
+            </div>
+          </PhotoRevealCard>
+
+          {/* 3. Agenda en dos minutos, sin chatear toda la tarde */}
+          <SpotlightCard
+            delay={0.08}
+            className="flex h-full flex-col justify-between gap-5 rounded-3xl border border-[#ADE8F4]/80 bg-[#F7FBFE] p-7 sm:p-8 lg:col-span-4"
+          >
+            <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[#CAF0F8] text-[#023E8A]">
+              <CalendarCheck2 className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div className="space-y-2.5">
+              <h3 className="text-xl font-bold leading-snug text-[#023E8A]">
+                Agenda en dos minutos, sin chatear toda la tarde
+              </h3>
+              <p className="text-sm leading-relaxed text-[#4A5872]">
+                Eliges taller, servicio y hora, el taller te confirma y listo. Te ahorras el &ldquo;¿tiene hora el jueves?&rdquo; por WhatsApp.
+              </p>
+            </div>
+          </SpotlightCard>
+
+          {/* 4. Talleres con notas de verdad */}
+          <PhotoRevealCard
+            imageSrc="/images/eval-puntualidad.jpg"
+            imageAlt="Ciclista retirando su bicicleta lista en el taller"
+            sizes="(max-width: 1024px) 100vw, 33vw"
+            scrimClassName="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent"
+            delay={0.1}
+            className="flex min-h-[300px] flex-col justify-end rounded-3xl lg:col-span-4"
+          >
+            <div className="relative z-10 p-7 text-white sm:p-8">
+              <h3 className="text-xl font-bold leading-snug">
+                Talleres con notas de verdad
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-white/90">
+                Solo califica quien retiró su bici. Se evalúan cinco cosas que importan, como la puntualidad, el trabajo bien hecho y el trato, en vez de una estrella puesta al voleo.
+              </p>
+            </div>
+          </PhotoRevealCard>
+
+          {/* 5. La hoja de vida de tu bici */}
+          <SpotlightCard
+            delay={0.12}
+            className="flex h-full flex-col justify-between gap-5 rounded-3xl border border-[#ADE8F4]/80 bg-[#F7FBFE] p-7 sm:p-8 lg:col-span-4"
+          >
+            <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[#CAF0F8] text-[#023E8A]">
+              <ClipboardList className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div className="space-y-2.5">
+              <h3 className="text-xl font-bold leading-snug text-[#023E8A]">
+                La hoja de vida de tu bici
+              </h3>
+              <p className="text-sm leading-relaxed text-[#4A5872]">
+                Todo lo que se le ha hecho queda en un solo lugar: para ti, para tu mecánico y para el día que la quieras vender.
+              </p>
+            </div>
           </SpotlightCard>
         </div>
       </div>

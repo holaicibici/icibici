@@ -59,13 +59,13 @@ export function HeroSection() {
           as="h1"
           inView={false}
           stagger={0.08}
-          lines={["Agenda tu bicicleta con", "precio fijo y hora confirmada."]}
+          lines={["Agendar tu bici", "nunca fue tan ICI."]}
           className="max-w-3xl text-balance text-4xl font-extrabold tracking-tight text-white [text-shadow:0_2px_18px_rgba(0,0,0,0.45)] sm:text-5xl lg:text-6xl lg:leading-[1.06]"
         />
 
         <EditorialFade inView={false} delay={0.18} yOffset={14}>
           <p className="mt-5 max-w-2xl text-pretty text-base font-medium leading-relaxed text-white [text-shadow:0_1px_12px_rgba(0,0,0,0.5)] sm:text-lg">
-            Compara talleres compatibles en tu comuna, revisa tarifas con IVA incluido y reserva en línea.
+            Agenda al tiro. Así de ici.
           </p>
         </EditorialFade>
 

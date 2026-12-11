@@ -32,7 +32,7 @@ export function FinalCtaSection() {
               <MaskedLines
                 as="h2"
                 inView
-                lines={["Agenda tu próxima", "mantención en línea"]}
+                lines={["¿Tu bici está pidiendo taller?", "Agéndala al tiro."]}
                 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl"
               />
               <EditorialFade delay={0.1}>
