@@ -1,11 +1,11 @@
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { HeroSection } from "@/components/home/HeroSection";
-import { HowItWorksSection } from "@/components/home/HowItWorksSection";
+// Sección oculta temporalmente por solicitud; mantener los componentes para reactivarlas cuando se requiera.
+// import { HowItWorksSection } from "@/components/home/HowItWorksSection";
 import { HowItWorksAltSection } from "@/components/home/HowItWorksAltSection";
 import { BenefitsBentoSection } from "@/components/home/BenefitsBentoSection";
 import { FeaturedWorkshopsSection } from "@/components/home/FeaturedWorkshopsSection";
-// Secciones ocultas temporalmente por solicitud; mantener los componentes para reactivarlas cuando se requiera.
 // import { ServicesCatalogSection } from "@/components/home/ServicesCatalogSection";
 // import { VerifiedRatingsSection } from "@/components/home/VerifiedRatingsSection";
 import { FaqSection } from "@/components/home/FaqSection";
@@ -17,7 +17,7 @@ export default function HomePage() {
       <Navbar />
       <main className="flex-1">
         <HeroSection />
-        <HowItWorksSection />
+        {/* <HowItWorksSection /> */}
         <HowItWorksAltSection />
         <BenefitsBentoSection />
         {/* <ServicesCatalogSection /> */}

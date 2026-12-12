@@ -65,7 +65,7 @@ export function HeroSection() {
 
         <EditorialFade inView={false} delay={0.18} yOffset={14}>
           <p className="mt-5 max-w-2xl text-pretty text-base font-medium leading-relaxed text-white [text-shadow:0_1px_12px_rgba(0,0,0,0.5)] sm:text-lg">
-            Agenda al tiro. Así de ici.
+            Conecta tus rutas y deja que ICIBICI lleve la cuenta de la mantención.
           </p>
         </EditorialFade>
 
