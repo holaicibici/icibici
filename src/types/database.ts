@@ -131,14 +131,14 @@ isOneToOne: false
                   ]
                 },"bookings": {
                   Row: {
-                    "admin_notes": string | null,"bike_brake_type": string,"bike_brand": string,"bike_drivetrain_type": string,"bike_id": number | null,"bike_model": string | null,"bike_type_slug": string,"booking_code": string,"cancellation_refund_pct": number | null,"cancelled_at": string | null,"completed_at": string | null,"coupon_code": string | null,"created_at": string,"customer_email": string,"customer_name": string,"customer_phone": string,"discount_clp": number,"estimated_delivery": string,"guest_token": string,"id": number,"mechanic_notes": string | null,"notes": string | null,"original_price_clp": number | null,"payment_method": string,"payment_status": string,"pickup_qr_code": string,"platform_fee_clp": number,"preferred_notification_channel": string,"price_clp": number,"ready_at": string | null,"received_at": string | null,"reschedule_count": number,"scheduled_at": string,"scheduled_date": string,"scheduled_time": string,"service_label": string,"service_slug": string,"status": string,"updated_at": string,"user_id": string | null,"workshop_id": number
+                    "admin_notes": string | null,"bike_brake_type": string,"bike_brand": string,"bike_drivetrain_type": string,"bike_id": number | null,"bike_model": string | null,"bike_type_slug": string,"booking_code": string,"cancellation_refund_pct": number | null,"cancelled_at": string | null,"completed_at": string | null,"coupon_code": string | null,"created_at": string,"customer_email": string,"customer_name": string,"customer_phone": string,"discount_clp": number,"estimated_delivery": string,"guest_token": string,"id": number,"mechanic_notes": string | null,"mp_init_point": string | null,"mp_payment_id": string | null,"mp_payment_status": string | null,"mp_preference_id": string | null,"mp_refund_id": string | null,"mp_refunded_amount_clp": number,"notes": string | null,"original_price_clp": number | null,"payment_expires_at": string | null,"payment_method": string,"payment_status": string,"pickup_qr_code": string,"platform_fee_clp": number,"preferred_notification_channel": string,"price_clp": number,"ready_at": string | null,"received_at": string | null,"reminder_24h_sent_at": string | null,"reschedule_count": number,"scheduled_at": string,"scheduled_date": string,"scheduled_time": string,"service_label": string,"service_slug": string,"status": string,"updated_at": string,"user_id": string | null,"workshop_id": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "admin_notes"?: string | null,"bike_brake_type"?: string,"bike_brand": string,"bike_drivetrain_type"?: string,"bike_id"?: number | null,"bike_model"?: string | null,"bike_type_slug": string,"booking_code": string,"cancellation_refund_pct"?: number | null,"cancelled_at"?: string | null,"completed_at"?: string | null,"coupon_code"?: string | null,"created_at"?: string,"customer_email": string,"customer_name": string,"customer_phone": string,"discount_clp"?: number,"estimated_delivery": string,"guest_token": string,"id"?: never,"mechanic_notes"?: string | null,"notes"?: string | null,"original_price_clp"?: number | null,"payment_method"?: string,"payment_status"?: string,"pickup_qr_code": string,"platform_fee_clp"?: number,"preferred_notification_channel"?: string,"price_clp": number,"ready_at"?: string | null,"received_at"?: string | null,"reschedule_count"?: number,"scheduled_at": string,"scheduled_date": string,"scheduled_time": string,"service_label": string,"service_slug": string,"status"?: string,"updated_at"?: string,"user_id"?: string | null,"workshop_id": number
+                    "admin_notes"?: string | null,"bike_brake_type"?: string,"bike_brand": string,"bike_drivetrain_type"?: string,"bike_id"?: number | null,"bike_model"?: string | null,"bike_type_slug": string,"booking_code": string,"cancellation_refund_pct"?: number | null,"cancelled_at"?: string | null,"completed_at"?: string | null,"coupon_code"?: string | null,"created_at"?: string,"customer_email": string,"customer_name": string,"customer_phone": string,"discount_clp"?: number,"estimated_delivery": string,"guest_token": string,"id"?: never,"mechanic_notes"?: string | null,"mp_init_point"?: string | null,"mp_payment_id"?: string | null,"mp_payment_status"?: string | null,"mp_preference_id"?: string | null,"mp_refund_id"?: string | null,"mp_refunded_amount_clp"?: number,"notes"?: string | null,"original_price_clp"?: number | null,"payment_expires_at"?: string | null,"payment_method"?: string,"payment_status"?: string,"pickup_qr_code": string,"platform_fee_clp"?: number,"preferred_notification_channel"?: string,"price_clp": number,"ready_at"?: string | null,"received_at"?: string | null,"reminder_24h_sent_at"?: string | null,"reschedule_count"?: number,"scheduled_at": string,"scheduled_date": string,"scheduled_time": string,"service_label": string,"service_slug": string,"status"?: string,"updated_at"?: string,"user_id"?: string | null,"workshop_id": number
                   }
                   Update: {
-                    "admin_notes"?: string | null,"bike_brake_type"?: string,"bike_brand"?: string,"bike_drivetrain_type"?: string,"bike_id"?: number | null,"bike_model"?: string | null,"bike_type_slug"?: string,"booking_code"?: string,"cancellation_refund_pct"?: number | null,"cancelled_at"?: string | null,"completed_at"?: string | null,"coupon_code"?: string | null,"created_at"?: string,"customer_email"?: string,"customer_name"?: string,"customer_phone"?: string,"discount_clp"?: number,"estimated_delivery"?: string,"guest_token"?: string,"id"?: never,"mechanic_notes"?: string | null,"notes"?: string | null,"original_price_clp"?: number | null,"payment_method"?: string,"payment_status"?: string,"pickup_qr_code"?: string,"platform_fee_clp"?: number,"preferred_notification_channel"?: string,"price_clp"?: number,"ready_at"?: string | null,"received_at"?: string | null,"reschedule_count"?: number,"scheduled_at"?: string,"scheduled_date"?: string,"scheduled_time"?: string,"service_label"?: string,"service_slug"?: string,"status"?: string,"updated_at"?: string,"user_id"?: string | null,"workshop_id"?: number
+                    "admin_notes"?: string | null,"bike_brake_type"?: string,"bike_brand"?: string,"bike_drivetrain_type"?: string,"bike_id"?: number | null,"bike_model"?: string | null,"bike_type_slug"?: string,"booking_code"?: string,"cancellation_refund_pct"?: number | null,"cancelled_at"?: string | null,"completed_at"?: string | null,"coupon_code"?: string | null,"created_at"?: string,"customer_email"?: string,"customer_name"?: string,"customer_phone"?: string,"discount_clp"?: number,"estimated_delivery"?: string,"guest_token"?: string,"id"?: never,"mechanic_notes"?: string | null,"mp_init_point"?: string | null,"mp_payment_id"?: string | null,"mp_payment_status"?: string | null,"mp_preference_id"?: string | null,"mp_refund_id"?: string | null,"mp_refunded_amount_clp"?: number,"notes"?: string | null,"original_price_clp"?: number | null,"payment_expires_at"?: string | null,"payment_method"?: string,"payment_status"?: string,"pickup_qr_code"?: string,"platform_fee_clp"?: number,"preferred_notification_channel"?: string,"price_clp"?: number,"ready_at"?: string | null,"received_at"?: string | null,"reminder_24h_sent_at"?: string | null,"reschedule_count"?: number,"scheduled_at"?: string,"scheduled_date"?: string,"scheduled_time"?: string,"service_label"?: string,"service_slug"?: string,"status"?: string,"updated_at"?: string,"user_id"?: string | null,"workshop_id"?: number
                   }
                   Relationships: [
                     {
@@ -230,6 +230,46 @@ isOneToOne: false
       columns: ["workshop_id"]
 isOneToOne: false
       referencedRelation: "workshops"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"notification_logs": {
+                  Row: {
+                    "booking_id": number | null,"channel": string,"created_at": string,"error_message": string | null,"event_type": string,"id": number,"provider_message_id": string | null,"recipient": string,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "booking_id"?: number | null,"channel": string,"created_at"?: string,"error_message"?: string | null,"event_type": string,"id"?: never,"provider_message_id"?: string | null,"recipient": string,"status": string
+                  }
+                  Update: {
+                    "booking_id"?: number | null,"channel"?: string,"created_at"?: string,"error_message"?: string | null,"event_type"?: string,"id"?: never,"provider_message_id"?: string | null,"recipient"?: string,"status"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "notification_logs_booking_id_fkey"
+      columns: ["booking_id"]
+isOneToOne: false
+      referencedRelation: "bookings"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"payment_webhook_events": {
+                  Row: {
+                    "booking_id": number | null,"created_at": string,"error_message": string | null,"event_key": string,"external_id": string,"id": number,"payload": NonNullable<Json>,"processed_at": string | null,"provider": string,"status": string,"topic": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "booking_id"?: number | null,"created_at"?: string,"error_message"?: string | null,"event_key": string,"external_id": string,"id"?: never,"payload"?: NonNullable<Json>,"processed_at"?: string | null,"provider"?: string,"status"?: string,"topic": string
+                  }
+                  Update: {
+                    "booking_id"?: number | null,"created_at"?: string,"error_message"?: string | null,"event_key"?: string,"external_id"?: string,"id"?: never,"payload"?: NonNullable<Json>,"processed_at"?: string | null,"provider"?: string,"status"?: string,"topic"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "payment_webhook_events_booking_id_fkey"
+      columns: ["booking_id"]
+isOneToOne: false
+      referencedRelation: "bookings"
       referencedColumns: ["id"]
     }
                   ]
@@ -367,14 +407,14 @@ isOneToOne: false
                   ]
                 },"workshops": {
                   Row: {
-                    "address": string,"all_brands": boolean,"authorized_brands": (string)[],"commission_rate_pct": number,"commune_slug": string,"created_at": string,"description": string | null,"id": number,"is_featured": boolean,"max_daily_bikes": number,"min_advance_hours": number,"name": string,"owner_id": string | null,"phone": string | null,"photo_path": string | null,"rating_avg": number,"rejection_reason": string | null,"review_count": number,"slug": string,"status": string,"supported_bike_types": (string)[],"supported_brakes": (string)[],"supported_brands": (string)[],"supported_drivetrains": (string)[],"updated_at": string
+                    "address": string,"all_brands": boolean,"authorized_brands": (string)[],"commission_rate_pct": number,"commune_slug": string,"created_at": string,"description": string | null,"id": number,"is_featured": boolean,"max_daily_bikes": number,"min_advance_hours": number,"mp_account_id": string | null,"mp_connected": boolean,"mp_connected_at": string | null,"mp_live_mode": boolean,"name": string,"owner_id": string | null,"phone": string | null,"photo_path": string | null,"rating_avg": number,"rejection_reason": string | null,"review_count": number,"slug": string,"status": string,"supported_bike_types": (string)[],"supported_brakes": (string)[],"supported_brands": (string)[],"supported_drivetrains": (string)[],"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "address": string,"all_brands"?: boolean,"authorized_brands"?: (string)[],"commission_rate_pct"?: number,"commune_slug": string,"created_at"?: string,"description"?: string | null,"id"?: never,"is_featured"?: boolean,"max_daily_bikes"?: number,"min_advance_hours"?: number,"name": string,"owner_id"?: string | null,"phone"?: string | null,"photo_path"?: string | null,"rating_avg"?: number,"rejection_reason"?: string | null,"review_count"?: number,"slug": string,"status"?: string,"supported_bike_types"?: (string)[],"supported_brakes"?: (string)[],"supported_brands"?: (string)[],"supported_drivetrains"?: (string)[],"updated_at"?: string
+                    "address": string,"all_brands"?: boolean,"authorized_brands"?: (string)[],"commission_rate_pct"?: number,"commune_slug": string,"created_at"?: string,"description"?: string | null,"id"?: never,"is_featured"?: boolean,"max_daily_bikes"?: number,"min_advance_hours"?: number,"mp_account_id"?: string | null,"mp_connected"?: boolean,"mp_connected_at"?: string | null,"mp_live_mode"?: boolean,"name": string,"owner_id"?: string | null,"phone"?: string | null,"photo_path"?: string | null,"rating_avg"?: number,"rejection_reason"?: string | null,"review_count"?: number,"slug": string,"status"?: string,"supported_bike_types"?: (string)[],"supported_brakes"?: (string)[],"supported_brands"?: (string)[],"supported_drivetrains"?: (string)[],"updated_at"?: string
                   }
                   Update: {
-                    "address"?: string,"all_brands"?: boolean,"authorized_brands"?: (string)[],"commission_rate_pct"?: number,"commune_slug"?: string,"created_at"?: string,"description"?: string | null,"id"?: never,"is_featured"?: boolean,"max_daily_bikes"?: number,"min_advance_hours"?: number,"name"?: string,"owner_id"?: string | null,"phone"?: string | null,"photo_path"?: string | null,"rating_avg"?: number,"rejection_reason"?: string | null,"review_count"?: number,"slug"?: string,"status"?: string,"supported_bike_types"?: (string)[],"supported_brakes"?: (string)[],"supported_brands"?: (string)[],"supported_drivetrains"?: (string)[],"updated_at"?: string
+                    "address"?: string,"all_brands"?: boolean,"authorized_brands"?: (string)[],"commission_rate_pct"?: number,"commune_slug"?: string,"created_at"?: string,"description"?: string | null,"id"?: never,"is_featured"?: boolean,"max_daily_bikes"?: number,"min_advance_hours"?: number,"mp_account_id"?: string | null,"mp_connected"?: boolean,"mp_connected_at"?: string | null,"mp_live_mode"?: boolean,"name"?: string,"owner_id"?: string | null,"phone"?: string | null,"photo_path"?: string | null,"rating_avg"?: number,"rejection_reason"?: string | null,"review_count"?: number,"slug"?: string,"status"?: string,"supported_bike_types"?: (string)[],"supported_brakes"?: (string)[],"supported_brands"?: (string)[],"supported_drivetrains"?: (string)[],"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -461,13 +501,18 @@ isOneToOne: false
             }[]
                            },
 "create_booking":
-{ Args: { "p_bike_brake_type": string,"p_bike_brand": string,"p_bike_drivetrain_type": string,"p_bike_id"?: number,"p_bike_model": string,"p_bike_type_slug": string,"p_coupon_code"?: string,"p_customer_email": string,"p_customer_name": string,"p_customer_phone": string,"p_notes"?: string,"p_payment_method"?: string,"p_preferred_notification_channel": string,"p_scheduled_date": string,"p_scheduled_time": string,"p_service_slug": string,"p_workshop_id": number }; Returns: {
+{ Args: { "p_bike_brake_type": string,"p_bike_brand": string,"p_bike_drivetrain_type": string,"p_bike_id"?: number,"p_bike_model": string,"p_bike_type_slug": string,"p_coupon_code"?: string,"p_customer_email": string,"p_customer_name": string,"p_customer_phone": string,"p_initial_payment_status"?: string,"p_notes"?: string,"p_payment_method"?: string,"p_preferred_notification_channel": string,"p_scheduled_date": string,"p_scheduled_time": string,"p_service_slug": string,"p_workshop_id": number }; Returns: {
               "booking_code": string,"booking_id": number,"guest_token": string,"pickup_qr_code": string
+            }[]
+                           },
+"expire_pending_bookings":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "booking_code": string,"booking_id": number
             }[]
                            },
 "get_booking_by_token":
 { Args: { "p_token": string }; Returns: {
-              "bike_brake_type": string,"bike_brand": string,"bike_drivetrain_type": string,"bike_model": string,"bike_type_slug": string,"booking_code": string,"cancellation_refund_pct": number,"cancelled_at": string,"created_at": string,"customer_email": string,"customer_name": string,"customer_phone": string,"estimated_delivery": string,"guest_token": string,"id": number,"notes": string,"payment_method": string,"payment_status": string,"pickup_qr_code": string,"preferred_notification_channel": string,"price_clp": number,"reschedule_count": number,"scheduled_at": string,"scheduled_date": string,"scheduled_time": string,"service_label": string,"service_slug": string,"status": string,"user_id": string,"workshop_address": string,"workshop_commune_slug": string,"workshop_id": number,"workshop_name": string,"workshop_phone": string,"workshop_slug": string
+              "bike_brake_type": string,"bike_brand": string,"bike_drivetrain_type": string,"bike_model": string,"bike_type_slug": string,"booking_code": string,"cancellation_refund_pct": number,"cancelled_at": string,"coupon_code": string,"created_at": string,"customer_email": string,"customer_name": string,"customer_phone": string,"discount_clp": number,"estimated_delivery": string,"guest_token": string,"id": number,"mp_init_point": string,"mp_payment_status": string,"notes": string,"original_price_clp": number,"payment_expires_at": string,"payment_method": string,"payment_status": string,"pickup_qr_code": string,"platform_fee_clp": number,"preferred_notification_channel": string,"price_clp": number,"reschedule_count": number,"scheduled_at": string,"scheduled_date": string,"scheduled_time": string,"service_label": string,"service_slug": string,"status": string,"user_id": string,"workshop_address": string,"workshop_commune_slug": string,"workshop_id": number,"workshop_name": string,"workshop_phone": string,"workshop_slug": string
             }[]
                            },
 "get_booking_report_by_token":
@@ -487,6 +532,17 @@ isOneToOne: false
 { Args: { "p_booking_id": number,"p_guest_token"?: string,"p_new_date": string,"p_new_time": string }; Returns: {
               "booking_id": number,"reschedule_count": number,"scheduled_date": string,"scheduled_time": string
             }[]
+                           },
+"service_disconnect_workshop_mp":
+{ Args: { "p_workshop_id": number }; Returns: undefined
+                           },
+"service_get_workshop_mp_credentials":
+{ Args: { "p_workshop_id": number }; Returns: {
+              "access_token": string,"expires_at": string,"live_mode": boolean,"mp_user_id": string,"public_key": string,"refresh_token": string,"workshop_id": number
+            }[]
+                           },
+"service_upsert_workshop_mp_credentials":
+{ Args: { "p_access_token": string,"p_expires_at"?: string,"p_live_mode"?: boolean,"p_mp_user_id": string,"p_public_key"?: string,"p_refresh_token"?: string,"p_workshop_id": number }; Returns: undefined
                            },
 "submit_workshop_review":
 { Args: { "p_booking_id": number,"p_comment"?: string,"p_guest_token"?: string,"p_kindness": number,"p_punctuality": number,"p_response_time": number,"p_trust": number,"p_work_quality": number }; Returns: {

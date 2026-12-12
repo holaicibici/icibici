@@ -7,11 +7,22 @@ import { Footer } from "@/components/layout/Footer";
 import { WorkshopDashboardClient } from "@/components/talleres/WorkshopDashboardClient";
 import { SuspendedAccountBanner } from "@/components/auth/SuspendedAccountBanner";
 import { buttonVariants } from "@/components/ui/button";
+import { isMercadoPagoOAuthConfigured } from "@/lib/payments/mercadopago";
+import { hasAdminClientEnv } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 
-async function TalleresContent() {
+interface TalleresPageProps {
+  searchParams: Promise<{
+    tab?: string;
+    mp_connected?: string;
+    mp_error?: string;
+  }>;
+}
+
+async function TalleresContent({ searchParams }: TalleresPageProps) {
   await io();
+  const query = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
@@ -34,7 +45,7 @@ async function TalleresContent() {
   const { data: workshop } = await supabase
     .from("workshops")
     .select(
-      "id, slug, name, commune_slug, address, phone, status, rejection_reason, rating_avg, review_count, min_advance_hours, max_daily_bikes"
+      "id, slug, name, commune_slug, address, phone, status, rejection_reason, rating_avg, review_count, min_advance_hours, max_daily_bikes, commission_rate_pct, mp_connected, mp_account_id, mp_connected_at, mp_live_mode"
     )
     .eq("owner_id", user.id)
     .maybeSingle();
@@ -106,17 +117,22 @@ async function TalleresContent() {
       workshop={{
         ...workshop,
         rating_avg: Number(workshop.rating_avg),
+        commission_rate_pct: Number(workshop.commission_rate_pct ?? 12),
       }}
       bookings={bookingRows ?? []}
       services={serviceRows ?? []}
       schedules={scheduleRows ?? []}
       blockedDates={blockedRows ?? []}
       componentTemplates={templateRows ?? []}
+      mpOAuthConfigured={isMercadoPagoOAuthConfigured() && hasAdminClientEnv()}
+      initialTab={query.tab}
+      mpConnectedParam={query.mp_connected === "1"}
+      mpErrorParam={query.mp_error}
     />
   );
 }
 
-export default function TalleresPanelPage() {
+export default function TalleresPanelPage({ searchParams }: TalleresPageProps) {
   return (
     <div className="flex min-h-screen flex-col bg-[#F7FBFE]">
       <Navbar />
@@ -129,7 +145,7 @@ export default function TalleresPanelPage() {
               </div>
             }
           >
-            <TalleresContent />
+            <TalleresContent searchParams={searchParams} />
           </Suspense>
         </div>
       </main>

@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { sendBookingCancelledEmail } from "@/lib/email/resend";
+import { notifyBookingCancelled } from "@/lib/notifications/dispatch";
+import { refundBookingPaymentIfNeeded } from "@/lib/payments/mercadopago";
 
 export async function rescheduleBookingAction(input: {
   bookingId: number;
@@ -55,7 +56,11 @@ export async function cancelBookingAction(input: {
   }
 
   const row = Array.isArray(data) ? data[0] : data;
-  const refundPct = row?.refund_pct ?? 100;
+  const refundPct = Number(row?.refund_pct ?? 100);
+
+  if (refundPct > 0) {
+    await refundBookingPaymentIfNeeded(input.bookingId, refundPct);
+  }
 
   const { data: bookingDetailRows } = await supabase.rpc("get_booking_by_token", {
     p_token: input.guestToken,
@@ -64,14 +69,20 @@ export async function cancelBookingAction(input: {
     ? bookingDetailRows[0]
     : bookingDetailRows;
 
-  if (detail?.customer_email) {
-    await sendBookingCancelledEmail(detail.customer_email, {
-      customerName: detail.customer_name,
-      bookingCode: detail.booking_code,
-      workshopName: detail.workshop_name,
-      serviceLabel: detail.service_label,
-      refundPct,
-      cancelledBy: "ciclista",
+  if (detail?.customer_email && refundPct > 0) {
+    await notifyBookingCancelled({
+      bookingId: input.bookingId,
+      email: detail.customer_email,
+      phone: detail.customer_phone,
+      preferredChannel: detail.preferred_notification_channel,
+      payload: {
+        customerName: detail.customer_name,
+        bookingCode: detail.booking_code,
+        workshopName: detail.workshop_name,
+        serviceLabel: detail.service_label,
+        refundPct,
+        cancelledBy: "ciclista",
+      },
     });
   }
 
@@ -79,7 +90,10 @@ export async function cancelBookingAction(input: {
   revalidatePath("/mi-cuenta");
   revalidatePath("/mi-perfil");
   return {
-    success: `Reserva cancelada. Reembolso correspondiente: ${refundPct}%.`,
+    success:
+      refundPct === 0
+        ? "Reserva pendiente cancelada. El cupo quedó liberado."
+        : `Reserva cancelada. Reembolso correspondiente: ${refundPct}%.`,
     refundPct,
   };
 }

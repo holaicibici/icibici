@@ -3,12 +3,14 @@ import {
   buildBikeReadyQrEmail,
   buildBookingCancelledEmail,
   buildBookingConfirmedEmail,
+  buildBookingReminder24hEmail,
   buildPickupReviewInviteEmail,
   buildWorkshopDecisionEmail,
   injectTestOverrideBanner,
   type BikeReadyQrEmailInput,
   type BookingCancelledEmailInput,
   type BookingConfirmedEmailInput,
+  type BookingReminder24hEmailInput,
   type PickupReviewInviteEmailInput,
   type WorkshopDecisionEmailInput,
 } from "@/lib/email/templates";
@@ -121,5 +123,14 @@ export async function sendWorkshopDecisionEmail(
 ): Promise<SendEmailResult> {
   const panelUrl = `${getSiteBaseUrl()}/talleres`;
   const msg = buildWorkshopDecisionEmail({ ...data, panelUrl });
+  return sendTransactionalEmail({ to, ...msg });
+}
+
+export async function sendBookingReminder24hEmail(
+  to: string,
+  data: Omit<BookingReminder24hEmailInput, "manageUrl"> & { guestToken: string }
+): Promise<SendEmailResult> {
+  const manageUrl = `${getSiteBaseUrl()}/mi-reserva/${data.guestToken}`;
+  const msg = buildBookingReminder24hEmail({ ...data, manageUrl });
   return sendTransactionalEmail({ to, ...msg });
 }

@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 
 interface MiReservaPageProps {
   params: Promise<{ token: string }>;
-  searchParams: Promise<{ nueva?: string }>;
+  searchParams: Promise<{ nueva?: string; pago?: string }>;
 }
 
 async function MiReservaContent({ params, searchParams }: MiReservaPageProps) {
@@ -85,6 +85,7 @@ async function MiReservaContent({ params, searchParams }: MiReservaPageProps) {
         review: report.review ?? null,
       }}
       isNew={query.nueva === "1"}
+      paymentReturnStatus={query.pago}
       isSignedIn={Boolean(authData.user)}
     />
   );

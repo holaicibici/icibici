@@ -2,11 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import {
-  sendBikeReadyQrEmail,
-  sendBookingCancelledEmail,
-  sendPickupReviewInviteEmail,
-} from "@/lib/email/resend";
+  notifyBikeReadyQr,
+  notifyBookingCancelled,
+  notifyPickupReviewInvite,
+} from "@/lib/notifications/dispatch";
+import { refundBookingPaymentIfNeeded } from "@/lib/payments/mercadopago";
 
 export async function workshopBookingStatusAction(input: {
   bookingId: number;
@@ -25,9 +27,13 @@ export async function workshopBookingStatusAction(input: {
   }
 
   if (input.action === "cancel_by_workshop") {
+    await refundBookingPaymentIfNeeded(input.bookingId, 100);
+
     const { data: bookingRow } = await supabase
       .from("bookings")
-      .select("booking_code, customer_name, customer_email, service_label, workshops(name)")
+      .select(
+        "booking_code, customer_name, customer_email, customer_phone, preferred_notification_channel, service_label, workshops(name)"
+      )
       .eq("id", input.bookingId)
       .maybeSingle();
 
@@ -35,13 +41,19 @@ export async function workshopBookingStatusAction(input: {
       const ws = Array.isArray(bookingRow.workshops)
         ? bookingRow.workshops[0]
         : bookingRow.workshops;
-      await sendBookingCancelledEmail(bookingRow.customer_email, {
-        customerName: bookingRow.customer_name,
-        bookingCode: bookingRow.booking_code,
-        workshopName: ws?.name ?? "Taller icibici",
-        serviceLabel: bookingRow.service_label,
-        refundPct: 100,
-        cancelledBy: "taller",
+      await notifyBookingCancelled({
+        bookingId: input.bookingId,
+        email: bookingRow.customer_email,
+        phone: bookingRow.customer_phone,
+        preferredChannel: bookingRow.preferred_notification_channel,
+        payload: {
+          customerName: bookingRow.customer_name,
+          bookingCode: bookingRow.booking_code,
+          workshopName: ws?.name ?? "Taller icibici",
+          serviceLabel: bookingRow.service_label,
+          refundPct: 100,
+          cancelledBy: "taller",
+        },
       });
     }
   }
@@ -87,7 +99,7 @@ export async function closeBookingChecklistAction(input: {
   const { data: bookingRow } = await supabase
     .from("bookings")
     .select(
-      "booking_code, guest_token, customer_name, customer_email, service_label, pickup_qr_code, workshops(name, address)"
+      "booking_code, guest_token, customer_name, customer_email, customer_phone, preferred_notification_channel, service_label, pickup_qr_code, workshops(name, address)"
     )
     .eq("id", input.bookingId)
     .maybeSingle();
@@ -96,20 +108,26 @@ export async function closeBookingChecklistAction(input: {
     const ws = Array.isArray(bookingRow.workshops)
       ? bookingRow.workshops[0]
       : bookingRow.workshops;
-    await sendBikeReadyQrEmail(bookingRow.customer_email, {
-      customerName: bookingRow.customer_name,
-      bookingCode: bookingRow.booking_code,
-      workshopName: ws?.name ?? "Taller icibici",
-      workshopAddress: ws?.address ?? "",
-      serviceLabel: bookingRow.service_label,
-      pickupQrCode: row?.pickup_qr_code ?? bookingRow.pickup_qr_code,
-      mechanicNotes: input.mechanicNotes || null,
-      items: input.items.map((i) => ({
-        component_label: i.component_label,
-        status: i.status,
-        note: i.note,
-      })),
-      guestToken: bookingRow.guest_token,
+    await notifyBikeReadyQr({
+      bookingId: input.bookingId,
+      email: bookingRow.customer_email,
+      phone: bookingRow.customer_phone,
+      preferredChannel: bookingRow.preferred_notification_channel,
+      payload: {
+        customerName: bookingRow.customer_name,
+        bookingCode: bookingRow.booking_code,
+        workshopName: ws?.name ?? "Taller icibici",
+        workshopAddress: ws?.address ?? "",
+        serviceLabel: bookingRow.service_label,
+        pickupQrCode: row?.pickup_qr_code ?? bookingRow.pickup_qr_code,
+        mechanicNotes: input.mechanicNotes || null,
+        items: input.items.map((i) => ({
+          component_label: i.component_label,
+          status: i.status,
+          note: i.note,
+        })),
+        guestToken: bookingRow.guest_token,
+      },
     });
   }
 
@@ -149,7 +167,7 @@ export async function confirmPickupQrAction(input: {
     const { data: bookingRow } = await supabase
       .from("bookings")
       .select(
-        "booking_code, guest_token, customer_name, customer_email, service_label, workshops(name)"
+        "booking_code, guest_token, customer_name, customer_email, customer_phone, preferred_notification_channel, service_label, workshops(name)"
       )
       .eq("id", row.booking_id)
       .maybeSingle();
@@ -158,12 +176,18 @@ export async function confirmPickupQrAction(input: {
       const ws = Array.isArray(bookingRow.workshops)
         ? bookingRow.workshops[0]
         : bookingRow.workshops;
-      await sendPickupReviewInviteEmail(bookingRow.customer_email, {
-        customerName: bookingRow.customer_name,
-        bookingCode: bookingRow.booking_code,
-        workshopName: ws?.name ?? "Taller icibici",
-        serviceLabel: bookingRow.service_label,
-        guestToken: bookingRow.guest_token,
+      await notifyPickupReviewInvite({
+        bookingId: row.booking_id,
+        email: bookingRow.customer_email,
+        phone: bookingRow.customer_phone,
+        preferredChannel: bookingRow.preferred_notification_channel,
+        payload: {
+          customerName: bookingRow.customer_name,
+          bookingCode: bookingRow.booking_code,
+          workshopName: ws?.name ?? "Taller icibici",
+          serviceLabel: bookingRow.service_label,
+          guestToken: bookingRow.guest_token,
+        },
       });
     }
   }
@@ -363,4 +387,44 @@ export async function saveWorkshopServiceAction(input: {
   revalidatePath("/talleres");
   revalidatePath("/buscar");
   return { success: "Servicio actualizado correctamente." };
+}
+
+export async function disconnectWorkshopMpAction(
+  workshopId: number
+): Promise<{ error?: string; success?: string }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Tu sesión expiró." };
+
+  const { data: ws } = await supabase
+    .from("workshops")
+    .select("id")
+    .eq("id", workshopId)
+    .eq("owner_id", user.id)
+    .maybeSingle();
+
+  if (!ws) {
+    return { error: "No tienes permisos sobre este taller." };
+  }
+
+  const admin = createAdminClient();
+  if (!admin) {
+    return {
+      error: "Falta configurar SUPABASE_SECRET_KEY en el servidor.",
+    };
+  }
+
+  const { error } = await admin.rpc("service_disconnect_workshop_mp", {
+    p_workshop_id: workshopId,
+  });
+
+  if (error) {
+    return { error: "No pudimos desvincular la cuenta de Mercado Pago." };
+  }
+
+  revalidatePath("/talleres");
+  revalidatePath("/buscar");
+  return { success: "Cuenta de Mercado Pago desvinculada del taller." };
 }

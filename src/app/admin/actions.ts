@@ -2,10 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import {
-  sendBookingCancelledEmail,
-  sendWorkshopDecisionEmail,
-} from "@/lib/email/resend";
+import { sendWorkshopDecisionEmail } from "@/lib/email/resend";
+import { notifyBookingCancelled } from "@/lib/notifications/dispatch";
+import { refundBookingPaymentIfNeeded } from "@/lib/payments/mercadopago";
 
 function revalidateAdminSurfaces() {
   revalidatePath("/admin");
@@ -151,9 +150,13 @@ export async function adminInterveneBookingAction(input: {
   }
 
   if (input.action === "force_cancel_refund") {
+    await refundBookingPaymentIfNeeded(input.bookingId, 100);
+
     const { data: bookingRow } = await supabase
       .from("bookings")
-      .select("booking_code, customer_name, customer_email, service_label, workshops(name)")
+      .select(
+        "booking_code, customer_name, customer_email, customer_phone, preferred_notification_channel, service_label, workshops(name)"
+      )
       .eq("id", input.bookingId)
       .maybeSingle();
 
@@ -161,14 +164,20 @@ export async function adminInterveneBookingAction(input: {
       const ws = Array.isArray(bookingRow.workshops)
         ? bookingRow.workshops[0]
         : bookingRow.workshops;
-      await sendBookingCancelledEmail(bookingRow.customer_email, {
-        customerName: bookingRow.customer_name,
-        bookingCode: bookingRow.booking_code,
-        workshopName: ws?.name ?? "Taller icibici",
-        serviceLabel: bookingRow.service_label,
-        refundPct: 100,
-        cancelledBy: "admin",
-        reason: input.reason?.trim() || null,
+      await notifyBookingCancelled({
+        bookingId: input.bookingId,
+        email: bookingRow.customer_email,
+        phone: bookingRow.customer_phone,
+        preferredChannel: bookingRow.preferred_notification_channel,
+        payload: {
+          customerName: bookingRow.customer_name,
+          bookingCode: bookingRow.booking_code,
+          workshopName: ws?.name ?? "Taller icibici",
+          serviceLabel: bookingRow.service_label,
+          refundPct: 100,
+          cancelledBy: "admin",
+          reason: input.reason?.trim() || null,
+        },
       });
     }
   }

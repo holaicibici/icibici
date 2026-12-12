@@ -1,11 +1,13 @@
 export type BookingStatus =
+  | "pending_payment"
   | "confirmed"
   | "received"
   | "ready_for_pickup"
   | "completed"
   | "cancelled_by_customer"
   | "cancelled_by_workshop"
-  | "no_show";
+  | "no_show"
+  | "expired";
 
 export const BOOKING_STATUS_META: Record<
   BookingStatus,
@@ -15,6 +17,12 @@ export const BOOKING_STATUS_META: Record<
     description: string;
   }
 > = {
+  pending_payment: {
+    label: "Pago pendiente",
+    variant: "warning",
+    description:
+      "Tu cupo está reservado temporalmente. Completa el pago en Mercado Pago para confirmar tu hora.",
+  },
   confirmed: {
     label: "Confirmada",
     variant: "ice",
@@ -49,6 +57,11 @@ export const BOOKING_STATUS_META: Record<
     label: "No se presentó",
     variant: "danger",
     description: "La bicicleta no fue entregada en la fecha acordada.",
+  },
+  expired: {
+    label: "Pago expirado",
+    variant: "outline",
+    description: "El plazo de pago venció antes de completarse y el cupo fue liberado.",
   },
 };
 

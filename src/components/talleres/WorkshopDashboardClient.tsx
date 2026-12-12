@@ -11,6 +11,9 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Clock,
+  CreditCard,
+  ExternalLink,
+  Link2Off,
   Phone,
   QrCode,
   Star,
@@ -33,11 +36,12 @@ import {
   type BookingStatus,
 } from "@/lib/bookings";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
   closeBookingChecklistAction,
   confirmPickupQrAction,
+  disconnectWorkshopMpAction,
   saveWorkshopServiceAction,
   toggleBlockedDateAction,
   toggleScheduleSlotAction,
@@ -59,6 +63,11 @@ export interface WorkshopDashboardProps {
     review_count: number;
     min_advance_hours: number;
     max_daily_bikes: number;
+    commission_rate_pct: number;
+    mp_connected: boolean;
+    mp_account_id: string | null;
+    mp_connected_at: string | null;
+    mp_live_mode: boolean;
   };
   bookings: {
     id: number;
@@ -106,9 +115,18 @@ export interface WorkshopDashboardProps {
     label: string;
     sort_order: number;
   }[];
+  mpOAuthConfigured?: boolean;
+  initialTab?: string;
+  mpConnectedParam?: boolean;
+  mpErrorParam?: string;
 }
 
-type WorkshopTabKey = "reservas" | "retiro-qr" | "agenda" | "servicios";
+type WorkshopTabKey =
+  | "reservas"
+  | "retiro-qr"
+  | "agenda"
+  | "servicios"
+  | "pagos";
 
 const TAB_ITEMS: {
   key: WorkshopTabKey;
@@ -119,6 +137,7 @@ const TAB_ITEMS: {
   { key: "retiro-qr", label: "Confirmar retiro QR", icon: QrCode },
   { key: "agenda", label: "Horarios y cupos", icon: Calendar },
   { key: "servicios", label: "Servicios y tarifas", icon: Wrench },
+  { key: "pagos", label: "Pagos MP", icon: CreditCard },
 ];
 
 const WEEKDAYS = [
@@ -140,9 +159,24 @@ export function WorkshopDashboardClient({
   schedules,
   blockedDates,
   componentTemplates,
+  mpOAuthConfigured = false,
+  initialTab,
+  mpConnectedParam = false,
+  mpErrorParam,
 }: WorkshopDashboardProps) {
   const router = useRouter();
-  const [activeTab, setActiveTab] = React.useState<WorkshopTabKey>("reservas");
+  const [activeTab, setActiveTab] = React.useState<WorkshopTabKey>(() => {
+    if (
+      initialTab === "reservas" ||
+      initialTab === "retiro-qr" ||
+      initialTab === "agenda" ||
+      initialTab === "servicios" ||
+      initialTab === "pagos"
+    ) {
+      return initialTab;
+    }
+    return "reservas";
+  });
   const [feedback, setFeedback] = React.useState<{
     error?: string;
     success?: string;
@@ -451,6 +485,29 @@ export function WorkshopDashboardClient({
         <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium text-emerald-900">
           <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
           <span>{feedback.success}</span>
+        </div>
+      )}
+
+      {mpConnectedParam && (
+        <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium text-emerald-900">
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
+          <span>
+            ¡Cuenta de Mercado Pago vinculada correctamente! Ya puedes recibir pagos con Split directo.
+          </span>
+        </div>
+      )}
+
+      {mpErrorParam && (
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm font-medium text-rose-900"
+        >
+          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" aria-hidden="true" />
+          <span>
+            {mpErrorParam === "not_configured"
+              ? "Faltan credenciales de Mercado Pago (MERCADOPAGO_CLIENT_ID / CLIENT_SECRET / SUPABASE_SECRET_KEY) en el entorno."
+              : `No pudimos completar la vinculación con Mercado Pago (${mpErrorParam}).`}
+          </span>
         </div>
       )}
 
@@ -1132,6 +1189,119 @@ export function WorkshopDashboardClient({
                 </article>
               );
             })}
+          </div>
+        </section>
+      )}
+
+      {/* TAB 5: Pagos Mercado Pago Split directo */}
+      {activeTab === "pagos" && (
+        <section
+          id="ws-panel-pagos"
+          role="tabpanel"
+          aria-labelledby="ws-tab-pagos"
+          className="space-y-6"
+        >
+          <div className="rounded-3xl border border-[#ADE8F4] bg-white p-6 shadow-[0_8px_24px_rgba(2,62,138,0.05)] sm:p-8 space-y-5">
+            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E6EFF6] pb-5">
+              <div className="space-y-1">
+                <h2 className="text-xl font-bold text-[#023E8A]">
+                  Mercado Pago Split directo
+                </h2>
+                <p className="text-sm text-[#4A5872]">
+                  Al vincular tu cuenta de Mercado Pago, los cobros de reservas ingresan directamente a tu cuenta descontando la comisión de icibici ({workshop.commission_rate_pct}%).
+                </p>
+              </div>
+              <Badge variant={workshop.mp_connected ? "success" : "warning"}>
+                {workshop.mp_connected ? "Conectado" : "No vinculado"}
+              </Badge>
+            </div>
+
+            {workshop.mp_connected ? (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <div className="rounded-2xl bg-[#F7FBFE] p-4">
+                    <p className="text-xs font-bold uppercase tracking-wide text-[#4A5872]">
+                      Cuenta Mercado Pago
+                    </p>
+                    <p className="mt-1 font-mono text-sm font-bold text-[#023E8A]">
+                      {workshop.mp_account_id || "Vinculada"}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl bg-[#F7FBFE] p-4">
+                    <p className="text-xs font-bold uppercase tracking-wide text-[#4A5872]">
+                      Modo
+                    </p>
+                    <p className="mt-1 text-sm font-bold text-[#023E8A]">
+                      {workshop.mp_live_mode ? "Producción (Live)" : "Sandbox / Pruebas"}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl bg-[#F7FBFE] p-4">
+                    <p className="text-xs font-bold uppercase tracking-wide text-[#4A5872]">
+                      Comisión icibici
+                    </p>
+                    <p className="mt-1 text-sm font-bold text-[#023E8A]">
+                      {workshop.commission_rate_pct}% por reserva
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3">
+                  {mpOAuthConfigured && (
+                    <a
+                      href="/api/mercadopago/oauth/start"
+                      className={cn(
+                        buttonVariants({ variant: "outline", size: "md" })
+                      )}
+                    >
+                      Reautorizar cuenta MP
+                      <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                    </a>
+                  )}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="md"
+                    disabled={isPending}
+                    onClick={() => {
+                      setFeedback({});
+                      startTransition(async () => {
+                        const res = await disconnectWorkshopMpAction(workshop.id);
+                        setFeedback(res);
+                        if (res.success) router.refresh();
+                      });
+                    }}
+                    className="text-rose-700 hover:bg-rose-50 hover:text-rose-800"
+                  >
+                    <Link2Off className="h-4 w-4" aria-hidden="true" />
+                    Desvincular cuenta
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="rounded-2xl border border-[#ADE8F4] bg-[#F7FBFE] p-4 text-sm text-[#0B132B]">
+                  Mientras tu taller no esté vinculado a Mercado Pago o falten credenciales de plataforma, las reservas seguirán operando en modo confirmado sin cobro en tarjeta.
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <a
+                    href="/api/mercadopago/oauth/start"
+                    className={cn(
+                      buttonVariants({ variant: "primary", size: "md" })
+                    )}
+                  >
+                    <CreditCard className="h-4 w-4" aria-hidden="true" />
+                    Conectar con Mercado Pago
+                    <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                  </a>
+                  {!mpOAuthConfigured && (
+                    <span className="text-xs font-medium text-[#4A5872]">
+                      Requiere configurar las variables OAuth de Mercado Pago en el servidor.
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         </section>
       )}

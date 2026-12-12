@@ -359,3 +359,46 @@ export function buildWorkshopDecisionEmail(
     text: `${title}\n${input.reason ? `Motivo: ${input.reason}\n` : ""}Ingresa a tu panel aquí: ${input.panelUrl}`,
   };
 }
+
+export interface BookingReminder24hEmailInput {
+  customerName: string;
+  bookingCode: string;
+  workshopName: string;
+  workshopAddress: string;
+  serviceLabel: string;
+  scheduledDate: string;
+  scheduledTime: string;
+  manageUrl: string;
+}
+
+export function buildBookingReminder24hEmail(
+  input: BookingReminder24hEmailInput
+): EmailMessageContent {
+  const firstName = input.customerName.trim().split(/\s+/)[0] || "ciclista";
+  const dateLabel = formatBookingDate(input.scheduledDate);
+  const timeLabel = formatBookingTime(input.scheduledTime);
+
+  const bodyHtml = `
+    <p style="margin:0 0 16px;">Hola <strong>${escapeHtml(firstName)}</strong>, te recordamos que mañana tienes hora agendada en <strong>${escapeHtml(input.workshopName)}</strong>.</p>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#F7FBFE;border:1px solid #ADE8F4;border-radius:16px;padding:18px 20px;font-size:14px;">
+      <tr><td style="padding:6px 0;color:#4A5872;">Código de reserva</td><td align="right" style="padding:6px 0;font-weight:800;color:#023E8A;font-family:monospace;">${escapeHtml(input.bookingCode)}</td></tr>
+      <tr><td style="padding:6px 0;color:#4A5872;">Servicio</td><td align="right" style="padding:6px 0;font-weight:700;color:#0B132B;">${escapeHtml(input.serviceLabel)}</td></tr>
+      <tr><td style="padding:6px 0;color:#4A5872;">Fecha y hora</td><td align="right" style="padding:6px 0;font-weight:700;color:#0B132B;">${escapeHtml(dateLabel)} · ${escapeHtml(timeLabel)} hrs</td></tr>
+      <tr><td style="padding:6px 0;color:#4A5872;">Dirección</td><td align="right" style="padding:6px 0;font-weight:600;color:#0B132B;">${escapeHtml(input.workshopAddress)}</td></tr>
+    </table>
+    <p style="margin:18px 0 0;font-size:13px;color:#4A5872;">Si necesitas revisar los detalles o comunicarte con el taller, puedes abrir tu ficha de reserva desde el botón inferior.</p>
+  `;
+
+  return {
+    subject: `Recordatorio de tu hora mañana · ${input.workshopName} (${input.bookingCode})`,
+    html: renderEmailShell({
+      preheader: `Mañana ${dateLabel} a las ${timeLabel} hrs en ${input.workshopName}.`,
+      badgeText: "Recordatorio 24 h",
+      title: "Tu hora en taller es mañana",
+      bodyHtml,
+      ctaLabel: "Ver mi reserva",
+      ctaUrl: input.manageUrl,
+    }),
+    text: `Hola ${firstName}, recordatorio de tu reserva ${input.bookingCode} en ${input.workshopName}.\nServicio: ${input.serviceLabel}\nFecha y hora: ${dateLabel} ${timeLabel} hrs\nDirección: ${input.workshopAddress}\nVer reserva: ${input.manageUrl}`,
+  };
+}

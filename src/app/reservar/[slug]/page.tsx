@@ -7,6 +7,8 @@ import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { BookingFlowClient } from "@/components/reservar/BookingFlowClient";
 import { SERVICES } from "@/lib/catalog";
+import { isMercadoPagoConfigured } from "@/lib/payments/mercadopago";
+import { hasAdminClientEnv } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 interface ReservarPageProps {
@@ -38,6 +40,7 @@ async function ReservarContent({ params, searchParams }: ReservarPageProps) {
       rating_avg,
       review_count,
       min_advance_hours,
+      mp_connected,
       supported_bike_types,
       supported_brakes,
       supported_drivetrains,
@@ -187,6 +190,11 @@ async function ReservarContent({ params, searchParams }: ReservarPageProps) {
       initialFrenos={query.frenos || ""}
       initialTransmision={query.transmision || ""}
       loginNextUrl={loginNextUrl}
+      mercadoPagoEnabled={
+        isMercadoPagoConfigured() &&
+        hasAdminClientEnv() &&
+        Boolean(workshopRow.mp_connected)
+      }
     />
     </div>
   );

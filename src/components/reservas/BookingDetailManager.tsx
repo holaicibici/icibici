@@ -12,6 +12,8 @@ import {
   CheckCircle2,
   Clock,
   Copy,
+  CreditCard,
+  ExternalLink,
   MapPin,
   Phone,
   QrCode,
@@ -82,6 +84,9 @@ export interface BookingTokenRecord {
   pickup_qr_code: string;
   cancelled_at: string | null;
   cancellation_refund_pct: number | null;
+  mp_init_point?: string | null;
+  mp_payment_status?: string | null;
+  payment_expires_at?: string | null;
 }
 
 export interface BookingReportPayload {
@@ -113,6 +118,7 @@ interface BookingDetailManagerProps {
     review: BookingReportPayload["review"];
   };
   isNew: boolean;
+  paymentReturnStatus?: string;
   isSignedIn: boolean;
 }
 
@@ -164,6 +170,7 @@ export function BookingDetailManager({
   availableSlots,
   report,
   isNew,
+  paymentReturnStatus,
   isSignedIn,
 }: BookingDetailManagerProps) {
   const router = useRouter();
@@ -229,6 +236,8 @@ export function BookingDetailManager({
     booking.bike_type_slug;
 
   const isConfirmed = booking.status === "confirmed";
+  const isPendingPayment = booking.status === "pending_payment";
+  const canCancelBooking = isConfirmed || isPendingPayment;
   const freeWindowOpen = canModifyFree(booking.scheduled_at);
   const canReschedule =
     isConfirmed && booking.reschedule_count < 1 && freeWindowOpen;
@@ -323,6 +332,101 @@ export function BookingDetailManager({
               Guarda este enlace para ver tu código QR de retiro, reagendar hasta 24 h antes o cancelar si lo necesitas.
             </p>
           </div>
+        </div>
+      )}
+
+      {paymentReturnStatus === "aprobado" && isConfirmed && (
+        <div className="flex items-start gap-3 rounded-3xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-950">
+          <CheckCircle2
+            className="mt-0.5 h-6 w-6 shrink-0 text-emerald-600"
+            aria-hidden="true"
+          />
+          <div className="space-y-1">
+            <p className="text-base font-extrabold">
+              ¡Pago aprobado en Mercado Pago! Reserva {booking.booking_code} confirmada
+            </p>
+            <p className="text-sm text-emerald-900">
+              Tu pago fue acreditado correctamente. Presenta tu código QR cuando retires tu bicicleta.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {paymentReturnStatus === "aprobado" && isPendingPayment && (
+        <div className="flex items-start gap-3 rounded-3xl border border-amber-200 bg-amber-50 p-5 text-amber-950">
+          <Clock
+            className="mt-0.5 h-6 w-6 shrink-0 text-amber-600"
+            aria-hidden="true"
+          />
+          <div className="space-y-1">
+            <p className="text-base font-extrabold">
+              Confirmando tu pago con Mercado Pago...
+            </p>
+            <p className="text-sm text-amber-900">
+              Recibimos tu retorno desde Mercado Pago. En unos segundos el webhook actualizará tu reserva a confirmada.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {paymentReturnStatus === "pendiente" && isPendingPayment && (
+        <div className="flex items-start gap-3 rounded-3xl border border-amber-200 bg-amber-50 p-5 text-amber-950">
+          <Clock
+            className="mt-0.5 h-6 w-6 shrink-0 text-amber-600"
+            aria-hidden="true"
+          />
+          <div className="space-y-1">
+            <p className="text-base font-extrabold">
+              Pago pendiente de acreditación
+            </p>
+            <p className="text-sm text-amber-900">
+              Apenas Mercado Pago acredite el cobro, confirmaremos tu hora automáticamente.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {paymentReturnStatus === "rechazado" && isPendingPayment && (
+        <div
+          role="alert"
+          className="flex items-start gap-3 rounded-3xl border border-rose-200 bg-rose-50 p-5 text-rose-950"
+        >
+          <AlertTriangle
+            className="mt-0.5 h-6 w-6 shrink-0 text-rose-600"
+            aria-hidden="true"
+          />
+          <div className="space-y-1">
+            <p className="text-base font-extrabold">
+              El pago no se pudo completar
+            </p>
+            <p className="text-sm text-rose-900">
+              Tu cupo sigue retenido temporalmente. Puedes reintentar el pago en Mercado Pago o cancelar para liberar el bloque.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {isPendingPayment && booking.mp_init_point && (
+        <div className="flex flex-col justify-between gap-4 rounded-3xl border border-[#0077B6]/35 bg-[#CAF0F8]/35 p-5 sm:flex-row sm:items-center">
+          <div className="space-y-1">
+            <p className="text-sm font-extrabold text-[#023E8A]">
+              Completa tu pago para confirmar la hora
+            </p>
+            <p className="text-xs text-[#4A5872]">
+              El bloque queda retenido por hasta 30 minutos mientras completas el checkout seguro en Mercado Pago.
+            </p>
+          </div>
+          <a
+            href={booking.mp_init_point}
+            className={cn(
+              buttonVariants({ variant: "primary", size: "md" }),
+              "shrink-0"
+            )}
+          >
+            <CreditCard className="h-4 w-4" aria-hidden="true" />
+            Completar pago en Mercado Pago
+            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+          </a>
         </div>
       )}
 
@@ -435,29 +539,29 @@ export function BookingDetailManager({
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E6EFF6] pt-5">
             <div className="flex flex-wrap gap-2.5">
               {isConfirmed && (
-                <>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="md"
-                    disabled={!canReschedule || groupedDates.length === 0}
-                    onClick={() => setRescheduleOpen(true)}
-                  >
-                    <CalendarClock className="h-4 w-4" aria-hidden="true" />
-                    Reagendar hora ({booking.reschedule_count}/1 usado)
-                  </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="md"
+                  disabled={!canReschedule || groupedDates.length === 0}
+                  onClick={() => setRescheduleOpen(true)}
+                >
+                  <CalendarClock className="h-4 w-4" aria-hidden="true" />
+                  Reagendar hora ({booking.reschedule_count}/1 usado)
+                </Button>
+              )}
 
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="md"
-                    onClick={() => setCancelOpen(true)}
-                    className="text-rose-700 hover:bg-rose-50 hover:text-rose-800"
-                  >
-                    <XCircle className="h-4 w-4" aria-hidden="true" />
-                    Cancelar reserva
-                  </Button>
-                </>
+              {canCancelBooking && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="md"
+                  onClick={() => setCancelOpen(true)}
+                  className="text-rose-700 hover:bg-rose-50 hover:text-rose-800"
+                >
+                  <XCircle className="h-4 w-4" aria-hidden="true" />
+                  {isPendingPayment ? "Liberar reserva pendiente" : "Cancelar reserva"}
+                </Button>
               )}
             </div>
 
@@ -847,9 +951,11 @@ export function BookingDetailManager({
             </div>
 
             <p className="text-sm leading-relaxed text-[#4A5872]">
-              {freeWindowOpen
-                ? "Como faltan más de 24 horas para tu hora agendada, recibirás devolución del 100% y el cupo volverá a quedar libre."
-                : "Como faltan menos de 24 horas para tu hora agendada, aplica retención del 50% (reembolso del 50%)."}
+              {isPendingPayment
+                ? "Como el pago aún no se completa, la reserva pendiente se cancelará de inmediato sin cobros y el cupo volverá a quedar libre."
+                : freeWindowOpen
+                  ? "Como faltan más de 24 horas para tu hora agendada, recibirás devolución del 100% y el cupo volverá a quedar libre."
+                  : "Como faltan menos de 24 horas para tu hora agendada, aplica retención del 50% (reembolso del 50%)."}
             </p>
 
             <div className="flex justify-end gap-3 border-t border-[#E6EFF6] pt-4">

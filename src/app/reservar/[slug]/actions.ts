@@ -3,7 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { sendBookingConfirmedEmail } from "@/lib/email/resend";
+import { createAdminClient, hasAdminClientEnv } from "@/lib/supabase/admin";
+import { notifyBookingConfirmed } from "@/lib/notifications/dispatch";
+import {
+  createSplitCheckoutPreference,
+  getValidWorkshopSellerToken,
+  isMercadoPagoConfigured,
+} from "@/lib/payments/mercadopago";
 
 export interface BookingActionState {
   error?: string;
@@ -117,6 +123,28 @@ export async function createBookingAction(
   const supabase = await createClient();
   const bikeIdNum = bikeIdRaw ? Number(bikeIdRaw) : null;
 
+  // Determine whether real Mercado Pago Split Directo is active for this workshop
+  let sellerToken: {
+    accessToken: string;
+    mpUserId: string;
+    liveMode: boolean;
+  } | null = null;
+
+  if (isMercadoPagoConfigured() && hasAdminClientEnv()) {
+    const { data: wsRow } = await supabase
+      .from("workshops")
+      .select("mp_connected")
+      .eq("id", workshopId)
+      .maybeSingle();
+
+    if (wsRow?.mp_connected) {
+      sellerToken = await getValidWorkshopSellerToken(workshopId);
+    }
+  }
+
+  const useMercadoPagoSplit = Boolean(sellerToken);
+  const initialPaymentStatus = useMercadoPagoSplit ? "pending" : "simulated_paid";
+
   const { data, error } = await supabase.rpc("create_booking", {
     p_workshop_id: workshopId,
     p_service_slug: serviceSlug,
@@ -135,11 +163,14 @@ export async function createBookingAction(
     p_bike_id: bikeIdNum && Number.isInteger(bikeIdNum) ? bikeIdNum : undefined,
     p_payment_method: paymentMethod,
     p_coupon_code: couponCode || undefined,
+    p_initial_payment_status: initialPaymentStatus,
   });
 
   if (error) {
     return {
-      error: error.message || "No pudimos completar tu reserva. Revisa los datos e inténtalo otra vez.",
+      error:
+        error.message ||
+        "No pudimos completar tu reserva. Revisa los datos e inténtalo otra vez.",
     };
   }
 
@@ -157,19 +188,86 @@ export async function createBookingAction(
     ? bookingDetailRows[0]
     : bookingDetailRows;
 
+  // Real Mercado Pago Split checkout flow (if price > 0 and seller token is available)
+  if (
+    useMercadoPagoSplit &&
+    sellerToken &&
+    detail &&
+    Number(detail.price_clp) > 0 &&
+    detail.status === "pending_payment"
+  ) {
+    let checkoutUrl: string | null = null;
+    try {
+      const preference = await createSplitCheckoutPreference({
+        sellerAccessToken: sellerToken.accessToken,
+        liveMode: sellerToken.liveMode,
+        workshopId,
+        workshopName: detail.workshop_name,
+        bookingCode: detail.booking_code,
+        guestToken: created.guest_token,
+        serviceSlug,
+        serviceLabel: detail.service_label,
+        priceClp: Number(detail.price_clp),
+        platformFeeClp: Number(detail.platform_fee_clp ?? 0),
+        customerName,
+        customerEmail,
+        expiresAtIso: detail.payment_expires_at ?? undefined,
+      });
+
+      const admin = createAdminClient();
+      if (admin) {
+        await admin
+          .from("bookings")
+          .update({
+            mp_preference_id: preference.id,
+            mp_init_point: preference.checkout_url,
+          })
+          .eq("id", created.booking_id);
+      }
+
+      checkoutUrl = preference.checkout_url;
+    } catch (mpErr) {
+      console.error("[icibici mp checkout] Error creando preferencia:", mpErr);
+      await supabase.rpc("cancel_booking", {
+        p_booking_id: created.booking_id,
+        p_guest_token: created.guest_token,
+      });
+      return {
+        error:
+          mpErr instanceof Error
+            ? mpErr.message
+            : "No pudimos iniciar el checkout en Mercado Pago. Inténtalo nuevamente.",
+      };
+    }
+
+    if (checkoutUrl) {
+      revalidatePath("/mi-cuenta");
+      revalidatePath("/mi-perfil");
+      redirect(checkoutUrl);
+    }
+  }
+
+  // Simulated / zero-cost confirmed booking fallback
   if (detail) {
-    await sendBookingConfirmedEmail(customerEmail, {
-      customerName,
-      bookingCode: detail.booking_code,
-      workshopName: detail.workshop_name,
-      workshopAddress: detail.workshop_address,
-      serviceLabel: detail.service_label,
-      scheduledDate: detail.scheduled_date,
-      scheduledTime: detail.scheduled_time,
-      priceClp: Number(detail.price_clp),
-      couponCode: couponCode || null,
-      pickupQrCode: detail.pickup_qr_code,
-      guestToken: created.guest_token,
+    await notifyBookingConfirmed({
+      bookingId: created.booking_id,
+      email: customerEmail,
+      phone: customerPhone,
+      preferredChannel,
+      payload: {
+        customerName,
+        bookingCode: detail.booking_code,
+        workshopName: detail.workshop_name,
+        workshopAddress: detail.workshop_address,
+        serviceLabel: detail.service_label,
+        scheduledDate: detail.scheduled_date,
+        scheduledTime: detail.scheduled_time,
+        priceClp: Number(detail.price_clp),
+        discountClp: Number(detail.discount_clp ?? 0),
+        couponCode: couponCode || null,
+        pickupQrCode: detail.pickup_qr_code,
+        guestToken: created.guest_token,
+      },
     });
   }
 

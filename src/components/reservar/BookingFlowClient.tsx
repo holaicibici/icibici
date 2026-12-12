@@ -84,6 +84,7 @@ interface BookingFlowClientProps {
   initialFrenos: string;
   initialTransmision: string;
   loginNextUrl: string;
+  mercadoPagoEnabled?: boolean;
 }
 
 function resolveBrandParts(brand: string): { choice: string; custom: string } {
@@ -105,6 +106,7 @@ export function BookingFlowClient({
   initialFrenos,
   initialTransmision,
   loginNextUrl,
+  mercadoPagoEnabled = false,
 }: BookingFlowClientProps) {
   const openSlots = React.useMemo(
     () => availableSlots.filter((s) => s.is_available && s.remaining_capacity > 0),
@@ -795,7 +797,9 @@ export function BookingFlowClient({
               <strong>aprobación previa</strong> y se paga directamente al retirar en el taller.
             </p>
             <p className="font-semibold text-[#0077B6]">
-              Modo MVP: el pago en línea se simula para confirmar la hora sin realizar cobros reales en tarjeta hasta Fase 5.
+              {mercadoPagoEnabled && displayedPriceClp > 0
+                ? "Pago seguro en línea vía Mercado Pago Split directo: tu reserva se confirma automáticamente al aprobarse el pago."
+                : "Modo de reserva sin cobro en tarjeta: la hora se confirma de inmediato y puedes gestionar o cancelar desde tu enlace."}
             </p>
           </div>
 
@@ -827,7 +831,13 @@ export function BookingFlowClient({
             disabled={isPending || groupedDates.length === 0 || !isSelectedBikeSupported}
             className="w-full sm:w-auto px-8"
           >
-            {isPending ? "Confirmando reserva..." : "Confirmar reserva"}
+            {isPending
+              ? mercadoPagoEnabled && displayedPriceClp > 0
+                ? "Redirigiendo a Mercado Pago..."
+                : "Confirmando reserva..."
+              : mercadoPagoEnabled && displayedPriceClp > 0
+                ? "Ir a pagar con Mercado Pago"
+                : "Confirmar reserva"}
           </Button>
         </section>
       </div>
