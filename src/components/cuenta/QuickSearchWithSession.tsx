@@ -1,10 +1,12 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Bike, MapPin, Plus, Search, Wrench } from "lucide-react";
-import { BIKE_TYPES, COMMUNES, SERVICE_GROUPS } from "@/lib/catalog";
+import { BIKE_TYPES, SERVICE_GROUPS } from "@/lib/catalog";
+import { findBestLocationMatch, type LocationOption } from "@/lib/locations";
+import { LocationAutocomplete } from "@/components/search/LocationAutocomplete";
+import { focusAccountTab } from "@/components/perfil/MiPerfilTabs";
 import { Button } from "@/components/ui/button";
 
 export interface AccountBikeOption {
@@ -26,11 +28,20 @@ export function QuickSearchWithSession({
 }: QuickSearchWithSessionProps) {
   const router = useRouter();
   const [servicio, setServicio] = React.useState("mantencion-general");
-  const [comuna, setComuna] = React.useState(defaultCommune || "providencia");
   const [selectedBikeId, setSelectedBikeId] = React.useState<string>(
     bikes[0] ? String(bikes[0].id) : ""
   );
   const [fallbackBikeType, setFallbackBikeType] = React.useState("ruta");
+
+  const initialMatch = React.useMemo(
+    () => (defaultCommune ? findBestLocationMatch(defaultCommune) : null),
+    [defaultCommune]
+  );
+  const [locationQuery, setLocationQuery] = React.useState(
+    () => initialMatch?.label ?? ""
+  );
+  const [selectedLocation, setSelectedLocation] =
+    React.useState<LocationOption | null>(() => initialMatch);
 
   const activeBike = bikes.find((b) => String(b.id) === selectedBikeId);
 
@@ -38,39 +49,57 @@ export function QuickSearchWithSession({
     e.preventDefault();
     const params = new URLSearchParams();
     if (servicio) params.set("servicio", servicio);
-    if (comuna) params.set("comuna", comuna);
     if (activeBike) {
       params.set("tipo", activeBike.bike_type_slug);
       params.set("bici", String(activeBike.id));
     } else if (fallbackBikeType) {
       params.set("tipo", fallbackBikeType);
     }
+
+    const trimmedLocation = locationQuery.trim();
+    if (trimmedLocation) {
+      const matched = selectedLocation ?? findBestLocationMatch(trimmedLocation);
+      if (matched) {
+        if (matched.communeSlug) {
+          params.set("comuna", matched.communeSlug);
+          if (matched.kind === "barrio") {
+            params.set("ubicacion", matched.label);
+          }
+        } else if (!(matched.kind === "region" && matched.hasActiveWorkshops)) {
+          params.set("ubicacion", matched.label);
+        }
+      } else {
+        params.set("ubicacion", trimmedLocation);
+      }
+    }
+
     router.push(`/buscar?${params.toString()}`);
   }
 
   return (
     <form
       onSubmit={handleSubmit}
-      className="rounded-3xl border border-[#ADE8F4] bg-white p-6 shadow-[0_14px_40px_rgba(2,62,138,0.06)] sm:p-8"
+      className="relative z-20 rounded-3xl border border-[#ADE8F4] bg-white p-6 shadow-[0_14px_40px_rgba(2,62,138,0.06)] sm:p-8"
     >
       <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-bold text-[#023E8A] sm:text-xl">
           ¿Qué servicio necesitas agendar hoy?
         </h2>
-        <Link
-          href="/mi-perfil?tab=bicicletas"
-          className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0077B6] hover:text-[#023E8A]"
+        <button
+          type="button"
+          onClick={() => focusAccountTab("bicicletas")}
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0077B6] hover:text-[#023E8A] cursor-pointer"
         >
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
           Administrar mis bicicletas
-        </Link>
+        </button>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3 lg:grid-cols-[1fr_1.2fr_1fr_auto] lg:items-end">
+      <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-[1fr_1fr_1.15fr_auto] lg:items-end">
         <div className="flex flex-col gap-1.5">
           <label
             htmlFor="acct-servicio"
-            className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-[#023E8A]"
+            className="flex items-center gap-1.5 text-xs font-semibold text-[#023E8A]"
           >
             <Wrench className="h-3.5 w-3.5 shrink-0 text-[#0077B6]" aria-hidden="true" />
             Servicio
@@ -79,7 +108,7 @@ export function QuickSearchWithSession({
             id="acct-servicio"
             value={servicio}
             onChange={(e) => setServicio(e.target.value)}
-            className="h-12 w-full rounded-xl border border-[#ADE8F4] bg-[#F7FBFE] px-3.5 text-sm font-medium text-[#0B132B] focus:border-[#0077B6] focus:bg-white"
+            className="h-12 w-full rounded-xl border border-[#ADE8F4] bg-[#F7FBFE] px-3.5 font-sans text-sm font-medium text-[#0B132B] transition-colors duration-200 focus:border-[#0077B6] focus:bg-white"
           >
             {SERVICE_GROUPS.map((group) => (
               <optgroup key={group.slug} label={group.category}>
@@ -96,7 +125,7 @@ export function QuickSearchWithSession({
         <div className="flex flex-col gap-1.5">
           <label
             htmlFor="acct-bici"
-            className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-[#023E8A]"
+            className="flex items-center gap-1.5 text-xs font-semibold text-[#023E8A]"
           >
             <Bike className="h-3.5 w-3.5 shrink-0 text-[#0077B6]" aria-hidden="true" />
             {bikes.length > 0 ? "Tu bicicleta" : "Tipo de bicicleta"}
@@ -106,7 +135,7 @@ export function QuickSearchWithSession({
               id="acct-bici"
               value={selectedBikeId}
               onChange={(e) => setSelectedBikeId(e.target.value)}
-              className="h-12 w-full rounded-xl border border-[#ADE8F4] bg-[#F7FBFE] px-3.5 text-sm font-medium text-[#0B132B] focus:border-[#0077B6] focus:bg-white"
+              className="h-12 w-full rounded-xl border border-[#ADE8F4] bg-[#F7FBFE] px-3.5 font-sans text-sm font-medium text-[#0B132B] transition-colors duration-200 focus:border-[#0077B6] focus:bg-white"
             >
               {bikes.map((bike) => {
                 const label = bike.nickname
@@ -129,7 +158,7 @@ export function QuickSearchWithSession({
               id="acct-bici"
               value={fallbackBikeType}
               onChange={(e) => setFallbackBikeType(e.target.value)}
-              className="h-12 w-full rounded-xl border border-[#ADE8F4] bg-[#F7FBFE] px-3.5 text-sm font-medium text-[#0B132B] focus:border-[#0077B6] focus:bg-white"
+              className="h-12 w-full rounded-xl border border-[#ADE8F4] bg-[#F7FBFE] px-3.5 font-sans text-sm font-medium text-[#0B132B] transition-colors duration-200 focus:border-[#0077B6] focus:bg-white"
             >
               {BIKE_TYPES.map((t) => (
                 <option key={t.slug} value={t.slug}>
@@ -142,41 +171,39 @@ export function QuickSearchWithSession({
 
         <div className="flex flex-col gap-1.5">
           <label
-            htmlFor="acct-comuna"
-            className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-[#023E8A]"
+            htmlFor="acct-ubicacion"
+            className="flex items-center gap-1.5 text-xs font-semibold text-[#023E8A]"
           >
             <MapPin className="h-3.5 w-3.5 shrink-0 text-[#0077B6]" aria-hidden="true" />
-            Comuna
+            Región, comuna o barrio
           </label>
-          <select
-            id="acct-comuna"
-            value={comuna}
-            onChange={(e) => setComuna(e.target.value)}
-            className="h-12 w-full rounded-xl border border-[#ADE8F4] bg-[#F7FBFE] px-3.5 text-sm font-medium text-[#0B132B] focus:border-[#0077B6] focus:bg-white"
-          >
-            {COMMUNES.map((c) => (
-              <option key={c.slug} value={c.slug}>
-                {c.label}
-              </option>
-            ))}
-          </select>
+          <LocationAutocomplete
+            id="acct-ubicacion"
+            value={locationQuery}
+            onChange={(val, opt) => {
+              setLocationQuery(val);
+              setSelectedLocation(opt);
+            }}
+            placeholder="Ej. Providencia, Barrio Italia, Las Condes..."
+          />
         </div>
 
         <Button type="submit" size="lg" className="h-12 w-full shrink-0 px-6 lg:w-auto">
           <Search className="h-4 w-4" aria-hidden="true" />
-          Ver talleres disponibles
+          Buscar talleres
         </Button>
       </div>
 
       {bikes.length === 0 && (
         <p className="mt-4 border-t border-[#E6EFF6] pt-4 text-xs text-[#4A5872]">
           ¿Aún no registras tu bicicleta?{" "}
-          <Link
-            href="/mi-perfil?tab=bicicletas"
-            className="font-bold text-[#0077B6] underline"
+          <button
+            type="button"
+            onClick={() => focusAccountTab("bicicletas")}
+            className="font-bold text-[#0077B6] underline cursor-pointer"
           >
             Agrégala aquí
-          </Link>{" "}
+          </button>{" "}
           para no volver a ingresarla al reservar.
         </p>
       )}

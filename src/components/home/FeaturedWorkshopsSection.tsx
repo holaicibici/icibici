@@ -78,12 +78,12 @@ export function FeaturedWorkshopsSection() {
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
-          <div className="max-w-xl space-y-2">
+          <div className="max-w-2xl space-y-2">
             <MaskedLines
               as="h2"
               inView
               lines={["Talleres destacados"]}
-              className="text-3xl font-extrabold tracking-tight text-[#023E8A] sm:text-4xl"
+              className="text-4xl font-extrabold tracking-tight text-[#023E8A] sm:text-5xl"
             />
             <EditorialFade delay={0.1}>
               <p className="text-sm leading-relaxed text-[#4A5872] sm:text-base">

@@ -8,17 +8,14 @@ import {
   Bike,
   Calendar,
   CalendarCheck,
-  CheckCircle2,
   ChevronDown,
   Clock,
   History,
-  LogOut,
   Pencil,
   Plus,
   QrCode,
   RotateCcw,
   Search,
-  User,
   X,
 } from "lucide-react";
 import {
@@ -43,20 +40,10 @@ import {
   archiveBikeAction,
   restoreBikeAction,
   saveBikeAction,
-  updateProfileAction,
   type BikeActionState,
-  type ProfileActionState,
 } from "@/app/mi-perfil/actions";
 
-export type PerfilTabKey = "reservas" | "bicicletas" | "historial" | "datos";
-
-export interface ProfileData {
-  id: string;
-  full_name: string;
-  phone: string | null;
-  preferred_commune_slug: string | null;
-  preferred_notification_channel: string;
-}
+export type PerfilTabKey = "bicicletas" | "reservas" | "historial";
 
 export interface BikeRecord {
   id: number;
@@ -104,12 +91,22 @@ export interface ProfileBookingRecord {
 }
 
 interface MiPerfilTabsProps {
-  userEmail: string;
-  profile: ProfileData;
+  defaultCommuneSlug?: string | null;
   bikes: BikeRecord[];
   componentStatuses: ComponentStatusRecord[];
   bookings: ProfileBookingRecord[];
   initialTab: PerfilTabKey;
+}
+
+export const SELECT_ACCOUNT_TAB_EVENT = "icibici:select-account-tab";
+
+export function focusAccountTab(tab: PerfilTabKey) {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(
+    new CustomEvent<PerfilTabKey>(SELECT_ACCOUNT_TAB_EVENT, { detail: tab })
+  );
+  const el = document.getElementById("mi-actividad");
+  el?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 const TAB_DEFINITIONS: {
@@ -117,13 +114,11 @@ const TAB_DEFINITIONS: {
   label: string;
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
-  { key: "reservas", label: "Mis reservas", icon: CalendarCheck },
   { key: "bicicletas", label: "Mis bicicletas", icon: Bike },
+  { key: "reservas", label: "Mis reservas", icon: CalendarCheck },
   { key: "historial", label: "Historial", icon: History },
-  { key: "datos", label: "Mis datos", icon: User },
 ];
 
-const initialProfileState: ProfileActionState = {};
 const initialBikeState: BikeActionState = {};
 
 function BikeFormModal({
@@ -394,8 +389,7 @@ function BikeFormModal({
 }
 
 export function MiPerfilTabs({
-  userEmail,
-  profile,
+  defaultCommuneSlug,
   bikes,
   componentStatuses,
   bookings,
@@ -412,17 +406,6 @@ export function MiPerfilTabs({
     label: string;
   } | null>(null);
   const [historyBikeFilter, setHistoryBikeFilter] = React.useState<string>("all");
-  const [profileState, setProfileState] =
-    React.useState<ProfileActionState>(initialProfileState);
-  const [isProfilePending, startProfileTransition] = React.useTransition();
-  const [profileFullName, setProfileFullName] = React.useState(profile.full_name);
-  const [profilePhone, setProfilePhone] = React.useState(profile.phone ?? "");
-  const [profileCommune, setProfileCommune] = React.useState(
-    profile.preferred_commune_slug ?? ""
-  );
-  const [profileChannel, setProfileChannel] = React.useState(
-    profile.preferred_notification_channel
-  );
 
   const activeBikes = bikes.filter((b) => !b.archived_at);
   const archivedBikes = bikes.filter((b) => Boolean(b.archived_at));
@@ -436,12 +419,29 @@ export function MiPerfilTabs({
     historyBikeFilter === "all"
       ? pastBookings
       : pastBookings.filter((b) => String(b.bike_id ?? "") === historyBikeFilter);
-  const defaultCommune = profile.preferred_commune_slug ?? "providencia";
+  const defaultCommune = defaultCommuneSlug || "providencia";
 
-  function switchTab(nextTab: PerfilTabKey) {
-    setActiveTab(nextTab);
-    router.replace(`/mi-perfil?tab=${nextTab}`, { scroll: false });
-  }
+  const switchTab = React.useCallback(
+    (nextTab: PerfilTabKey) => {
+      setActiveTab(nextTab);
+      router.replace(`/mi-cuenta?tab=${nextTab}`, { scroll: false });
+    },
+    [router]
+  );
+
+  React.useEffect(() => {
+    function handleSelectTab(e: Event) {
+      const custom = e as CustomEvent<PerfilTabKey>;
+      if (custom.detail) {
+        switchTab(custom.detail);
+      }
+    }
+
+    window.addEventListener(SELECT_ACCOUNT_TAB_EVENT, handleSelectTab);
+    return () => {
+      window.removeEventListener(SELECT_ACCOUNT_TAB_EVENT, handleSelectTab);
+    };
+  }, [switchTab]);
 
   async function handleArchive(bike: BikeRecord) {
     const label = bike.nickname || `${bike.brand}${bike.model ? ` ${bike.model}` : ""}`;
@@ -460,48 +460,29 @@ export function MiPerfilTabs({
     }
   }
 
-  function handleProfileSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const formData = new FormData(event.currentTarget);
-    startProfileTransition(async () => {
-      const result = await updateProfileAction({}, formData);
-      setProfileState(result);
-      if (result.success) {
-        router.refresh();
-      }
-    });
-  }
-
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div className="space-y-1.5">
-          <h1 className="text-3xl font-extrabold tracking-tight text-[#023E8A] sm:text-4xl">
-            Mi perfil
-          </h1>
-          <p className="text-sm text-[#4A5872] sm:text-base">
-            Administra tus reservas, bicicletas, historial técnico y datos de contacto.
-          </p>
-        </div>
-
-        <Link
-          href="/mi-cuenta"
-          className={cn(buttonVariants({ variant: "outline", size: "md" }))}
-        >
-          Volver a Mi cuenta
-        </Link>
-      </div>
-
-      {/* 4 mobile-first tabs */}
+    <section
+      id="mi-actividad"
+      aria-label="Actividad de tu cuenta"
+      className="scroll-mt-24 space-y-6"
+    >
+      {/* 3 tabs integrated in dashboard */}
       <div
         role="tablist"
-        aria-label="Secciones de mi perfil"
+        aria-label="Secciones de mi cuenta"
         className="flex flex-wrap gap-2 rounded-2xl border border-[#ADE8F4] bg-white p-1.5 shadow-[0_6px_24px_rgba(2,62,138,0.04)]"
       >
         {TAB_DEFINITIONS.map((tab, index) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.key;
+          const countLabel =
+            tab.key === "bicicletas"
+              ? ` (${activeBikes.length})`
+              : tab.key === "reservas" && activeBookings.length > 0
+                ? ` (${activeBookings.length})`
+                : tab.key === "historial" && pastBookings.length > 0
+                  ? ` (${pastBookings.length})`
+                  : "";
           return (
             <button
               key={tab.key}
@@ -529,14 +510,17 @@ export function MiPerfilTabs({
                 }
               }}
               className={cn(
-                "inline-flex min-h-[44px] flex-1 min-w-[130px] items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors duration-200 cursor-pointer",
+                "inline-flex min-h-[44px] flex-1 min-w-[140px] items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors duration-200 cursor-pointer",
                 isActive
                   ? "bg-[#023E8A] text-white shadow-sm"
                   : "text-[#4A5872] hover:bg-[#CAF0F8]/50 hover:text-[#023E8A]"
               )}
             >
               <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>{tab.label}</span>
+              <span>
+                {tab.label}
+                {countLabel}
+              </span>
             </button>
           );
         })}
@@ -1066,167 +1050,6 @@ export function MiPerfilTabs({
         </section>
       )}
 
-      {/* TAB 4: Mis datos (PF1 + C6) */}
-      {activeTab === "datos" && (
-        <section
-          id="panel-datos"
-          role="tabpanel"
-          aria-labelledby="tab-datos"
-          className="rounded-3xl border border-[#ADE8F4] bg-white p-6 shadow-[0_10px_30px_rgba(2,62,138,0.05)] sm:p-10 space-y-6"
-        >
-          <div>
-            <h2 className="text-xl font-bold text-[#023E8A]">
-              Mis datos personales
-            </h2>
-            <p className="text-sm text-[#4A5872]">
-              Los usamos para prellenar tus reservas y enviarte avisos cuando tu bicicleta esté lista.
-            </p>
-          </div>
-
-          {profileState.error && (
-            <div
-              role="alert"
-              className="rounded-2xl border border-rose-200 bg-rose-50 p-3.5 text-xs font-medium text-rose-900"
-            >
-              {profileState.error}
-            </div>
-          )}
-
-          {profileState.success && (
-            <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs font-medium text-emerald-900">
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
-              <span>{profileState.success}</span>
-            </div>
-          )}
-
-          <form onSubmit={handleProfileSubmit} className="space-y-4">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="profile-name"
-                  className="text-xs font-bold uppercase tracking-wide text-[#023E8A]"
-                >
-                  Nombre completo *
-                </label>
-                <input
-                  id="profile-name"
-                  name="full_name"
-                  type="text"
-                  required
-                  value={profileFullName}
-                  onChange={(e) => setProfileFullName(e.target.value)}
-                  className="h-11 w-full rounded-xl border border-[#ADE8F4] bg-[#F7FBFE] px-3.5 text-sm text-[#0B132B]"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="profile-email"
-                  className="text-xs font-bold uppercase tracking-wide text-[#023E8A]"
-                >
-                  Correo electrónico
-                </label>
-                <input
-                  id="profile-email"
-                  type="email"
-                  value={userEmail}
-                  disabled
-                  className="h-11 w-full rounded-xl border border-[#E6EFF6] bg-[#F7FBFE]/70 px-3.5 text-sm text-[#4A5872]"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="profile-phone"
-                  className="text-xs font-bold uppercase tracking-wide text-[#023E8A]"
-                >
-                  Teléfono móvil (WhatsApp)
-                </label>
-                <input
-                  id="profile-phone"
-                  name="phone"
-                  type="tel"
-                  value={profilePhone}
-                  onChange={(e) => setProfilePhone(e.target.value)}
-                  placeholder="+56 9 1234 5678"
-                  className="h-11 w-full rounded-xl border border-[#ADE8F4] bg-[#F7FBFE] px-3.5 text-sm text-[#0B132B]"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="profile-commune"
-                  className="text-xs font-bold uppercase tracking-wide text-[#023E8A]"
-                >
-                  Comuna habitual
-                </label>
-                <select
-                  id="profile-commune"
-                  name="preferred_commune_slug"
-                  value={profileCommune}
-                  onChange={(e) => setProfileCommune(e.target.value)}
-                  className="h-11 w-full rounded-xl border border-[#ADE8F4] bg-[#F7FBFE] px-3 text-sm text-[#0B132B]"
-                >
-                  <option value="">Selecciona una comuna</option>
-                  {COMMUNES.map((c) => (
-                    <option key={c.slug} value={c.slug}>
-                      {c.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <label
-                htmlFor="profile-channel"
-                className="text-xs font-bold uppercase tracking-wide text-[#023E8A]"
-              >
-                Canal de aviso preferido
-              </label>
-              <select
-                id="profile-channel"
-                name="preferred_notification_channel"
-                value={profileChannel}
-                onChange={(e) => setProfileChannel(e.target.value)}
-                className="h-11 w-full rounded-xl border border-[#ADE8F4] bg-[#F7FBFE] px-3 text-sm text-[#0B132B] sm:max-w-xs"
-              >
-                <option value="email">Correo electrónico</option>
-                <option value="whatsapp">WhatsApp</option>
-                <option value="both">Correo y WhatsApp</option>
-              </select>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#E6EFF6] pt-4">
-              <Link
-                href="/recuperar-clave/nueva"
-                className="text-xs font-bold text-[#0077B6] hover:text-[#023E8A] underline"
-              >
-                Cambiar mi contraseña
-              </Link>
-
-              <Button type="submit" size="md" disabled={isProfilePending}>
-                {isProfilePending ? "Guardando..." : "Guardar datos"}
-              </Button>
-            </div>
-          </form>
-
-          <div className="flex items-center justify-between border-t border-[#E6EFF6] pt-5">
-            <p className="text-xs text-[#4A5872]">
-              ¿Quieres salir de tu cuenta en este dispositivo?
-            </p>
-            <form action="/auth/signout" method="post">
-              <Button type="submit" variant="outline" size="sm">
-                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                Cerrar sesión
-              </Button>
-            </form>
-          </div>
-        </section>
-      )}
-
       {modalOpen && (
         <BikeFormModal
           key={editingBike ? `edit-${editingBike.id}` : "new-bike"}
@@ -1237,6 +1060,6 @@ export function MiPerfilTabs({
           }}
         />
       )}
-    </div>
+    </section>
   );
 }

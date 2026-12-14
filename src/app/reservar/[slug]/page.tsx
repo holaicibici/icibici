@@ -143,6 +143,7 @@ async function ReservarContent({ params, searchParams }: ReservarPageProps) {
   if (query.transmision) nextUrlParams.set("transmision", query.transmision);
   if (query.bici) nextUrlParams.set("bici", query.bici);
   const loginNextUrl = `/reservar/${workshopRow.slug}?${nextUrlParams.toString()}`;
+  const backSearchUrl = `/buscar?${nextUrlParams.toString()}`;
 
   const parsedBikeId =
     query.bici && Number.isInteger(Number(query.bici))
@@ -151,6 +152,16 @@ async function ReservarContent({ params, searchParams }: ReservarPageProps) {
 
   return (
     <div className="space-y-6">
+      <div>
+        <Link
+          href={backSearchUrl}
+          className="inline-flex items-center gap-2 text-sm font-semibold text-[#0077B6] hover:text-[#023E8A]"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Volver a talleres
+        </Link>
+      </div>
+
       <div className="space-y-1.5">
         <h1 className="text-3xl font-extrabold tracking-tight text-[#023E8A] sm:text-4xl">
           Reserva tu hora en {workshopRow.name}
@@ -207,16 +218,6 @@ export default function ReservarPage({ params, searchParams }: ReservarPageProps
 
       <main className="flex-1 py-8 sm:py-12">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-6">
-          <div>
-            <Link
-              href="/buscar"
-              className="inline-flex items-center gap-2 text-sm font-semibold text-[#0077B6] hover:text-[#023E8A]"
-            >
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              Volver a talleres
-            </Link>
-          </div>
-
           <Suspense
             fallback={
               <div className="rounded-3xl border border-[#ADE8F4] bg-white p-8 text-sm text-[#4A5872]">

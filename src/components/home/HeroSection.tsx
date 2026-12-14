@@ -6,10 +6,10 @@ import { useRouter } from "next/navigation";
 import { Bike, MapPin, Search, Wrench } from "lucide-react";
 import {
   BIKE_TYPES,
-  COMMUNES,
   SERVICE_GROUPS,
-  resolveCommuneSlug,
 } from "@/lib/catalog";
+import { findBestLocationMatch, type LocationOption } from "@/lib/locations";
+import { LocationAutocomplete } from "@/components/search/LocationAutocomplete";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { MagneticButton } from "@/components/motion/MagneticButton";
@@ -22,6 +22,8 @@ export function HeroSection() {
   const [serviceSlug, setServiceSlug] = React.useState("mantencion-general");
   const [bikeTypeSlug, setBikeTypeSlug] = React.useState("ruta");
   const [locationQuery, setLocationQuery] = React.useState("");
+  const [selectedLocation, setSelectedLocation] =
+    React.useState<LocationOption | null>(null);
 
   function handleSearch(e: React.FormEvent) {
     e.preventDefault();
@@ -31,9 +33,16 @@ export function HeroSection() {
 
     const trimmedLocation = locationQuery.trim();
     if (trimmedLocation) {
-      const matchedCommune = resolveCommuneSlug(trimmedLocation);
-      if (matchedCommune) {
-        params.set("comuna", matchedCommune);
+      const matched = selectedLocation ?? findBestLocationMatch(trimmedLocation);
+      if (matched) {
+        if (matched.communeSlug) {
+          params.set("comuna", matched.communeSlug);
+          if (matched.kind === "barrio") {
+            params.set("ubicacion", matched.label);
+          }
+        } else if (!(matched.kind === "region" && matched.hasActiveWorkshops)) {
+          params.set("ubicacion", matched.label);
+        }
       } else {
         params.set("ubicacion", trimmedLocation);
       }
@@ -74,7 +83,7 @@ export function HeroSection() {
           inView={false}
           delay={0.26}
           yOffset={18}
-          className="mt-10 w-full max-w-4xl"
+          className="relative z-20 mt-10 w-full max-w-4xl"
         >
           <form
             onSubmit={handleSearch}
@@ -94,7 +103,7 @@ export function HeroSection() {
                   id="hero-servicio"
                   value={serviceSlug}
                   onChange={(e) => setServiceSlug(e.target.value)}
-                  className="h-12 w-full rounded-xl border border-[#ADE8F4] bg-[#F7FBFE] px-3.5 text-sm font-medium text-[#0B132B] transition-colors duration-200 focus:border-[#0077B6] focus:bg-white"
+                  className="h-12 w-full rounded-xl border border-[#ADE8F4] bg-[#F7FBFE] px-3.5 font-sans text-sm font-medium text-[#0B132B] transition-colors duration-200 focus:border-[#0077B6] focus:bg-white"
                 >
                   {SERVICE_GROUPS.map((group) => (
                     <optgroup key={group.slug} label={group.category}>
@@ -120,7 +129,7 @@ export function HeroSection() {
                   id="hero-tipo"
                   value={bikeTypeSlug}
                   onChange={(e) => setBikeTypeSlug(e.target.value)}
-                  className="h-12 w-full rounded-xl border border-[#ADE8F4] bg-[#F7FBFE] px-3.5 text-sm font-medium text-[#0B132B] transition-colors duration-200 focus:border-[#0077B6] focus:bg-white"
+                  className="h-12 w-full rounded-xl border border-[#ADE8F4] bg-[#F7FBFE] px-3.5 font-sans text-sm font-medium text-[#0B132B] transition-colors duration-200 focus:border-[#0077B6] focus:bg-white"
                 >
                   {BIKE_TYPES.map((bike) => (
                     <option key={bike.slug} value={bike.slug}>
@@ -138,20 +147,15 @@ export function HeroSection() {
                   <MapPin className="h-3.5 w-3.5 shrink-0 text-[#0077B6]" aria-hidden="true" />
                   Región, comuna o barrio
                 </label>
-                <input
+                <LocationAutocomplete
                   id="hero-ubicacion"
-                  type="text"
-                  list="hero-ubicacion-sugerencias"
                   value={locationQuery}
-                  onChange={(e) => setLocationQuery(e.target.value)}
-                  placeholder="Ej. Providencia, Ñuñoa, Barrio Italia"
-                  className="h-12 w-full rounded-xl border border-[#ADE8F4] bg-[#F7FBFE] px-3.5 text-sm font-medium text-[#0B132B] placeholder:text-[#4A5872]/75 transition-colors duration-200 focus:border-[#0077B6] focus:bg-white focus:outline-none"
+                  onChange={(val, opt) => {
+                    setLocationQuery(val);
+                    setSelectedLocation(opt);
+                  }}
+                  placeholder="Ej. Providencia, Barrio Italia, Las Condes..."
                 />
-                <datalist id="hero-ubicacion-sugerencias">
-                  {COMMUNES.map((commune) => (
-                    <option key={commune.slug} value={commune.label} />
-                  ))}
-                </datalist>
               </div>
 
               <MagneticButton

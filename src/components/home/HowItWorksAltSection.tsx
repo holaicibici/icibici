@@ -297,7 +297,7 @@ export function HowItWorksAltSection() {
   return (
     <section
       id="como-funciona"
-      aria-label="4 pasos. Así de ICI."
+      aria-label="4 pasos, Así de ICI"
       className="bg-white py-20 text-[#0B132B] sm:py-28"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
@@ -305,12 +305,12 @@ export function HowItWorksAltSection() {
           <MaskedLines
             as="h2"
             inView
-            lines={["4 pasos."]}
-            className="text-4xl font-extrabold tracking-tight text-[#023E8A] sm:text-5xl"
+            lines={["4 pasos"]}
+            className="text-5xl font-extrabold tracking-tight text-[#023E8A] sm:text-6xl"
           />
           <EditorialFade delay={0.1}>
-            <p className="mt-2 text-xl font-bold tracking-tight text-[#0077B6] sm:text-2xl">
-              Así de ICI.
+            <p className="mt-2 text-2xl font-bold tracking-tight text-[#0077B6] sm:text-3xl">
+              Así de ICI
             </p>
           </EditorialFade>
         </div>

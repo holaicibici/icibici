@@ -28,12 +28,12 @@ export function FinalCtaSection() {
           />
 
           <div className="relative z-10 flex flex-col items-start justify-between gap-8 lg:flex-row lg:items-center">
-            <div className="max-w-xl space-y-3">
+            <div className="max-w-2xl space-y-3">
               <MaskedLines
                 as="h2"
                 inView
-                lines={["¿Tu bici está pidiendo taller?", "Agéndala al tiro."]}
-                className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl"
+                lines={["¿Tu bici está pidiendo taller?", "Agéndala al tiro"]}
+                className="text-4xl font-extrabold tracking-tight text-white sm:text-5xl"
               />
               <EditorialFade delay={0.1}>
                 <p className="text-base leading-relaxed text-[#CAF0F8]">

@@ -23,6 +23,7 @@ import {
   normalizeLocationText,
   resolveCommuneSlug,
 } from "@/lib/catalog";
+import { findBestLocationMatch } from "@/lib/locations";
 import { formatBookingDate, formatBookingTime } from "@/lib/bookings";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
@@ -66,11 +67,29 @@ async function BuscarResults({ searchParams }: BuscarPageProps) {
   const params = await searchParams;
   const supabase = await createClient();
 
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
   const servicioSlug = params.servicio || "mantencion-general";
   const rawUbicacion = params.ubicacion?.trim() || "";
+  const matchedFromQuery = rawUbicacion
+    ? findBestLocationMatch(rawUbicacion)
+    : null;
   const comunaSlug =
-    params.comuna || (rawUbicacion ? (resolveCommuneSlug(rawUbicacion) ?? "") : "");
-  const ubicacionFilter = comunaSlug ? "" : rawUbicacion;
+    params.comuna ||
+    matchedFromQuery?.communeSlug ||
+    (rawUbicacion ? (resolveCommuneSlug(rawUbicacion) ?? "") : "");
+  const barrioLabel =
+    comunaSlug && rawUbicacion && matchedFromQuery?.kind === "barrio"
+      ? matchedFromQuery.label
+      : "";
+  const isUpcomingLocation =
+    !comunaSlug &&
+    Boolean(matchedFromQuery && !matchedFromQuery.hasActiveWorkshops);
+  const upcomingLabel =
+    isUpcomingLocation && matchedFromQuery ? matchedFromQuery.label : "";
+  const freeTextFilter = !comunaSlug && !isUpcomingLocation ? rawUbicacion : "";
   let tipoSlug = params.tipo || "";
   let frenos = params.frenos || "";
   let transmision = params.transmision || "";
@@ -78,28 +97,23 @@ async function BuscarResults({ searchParams }: BuscarPageProps) {
   const bikeIdParam = params.bici || "";
 
   // If ?bici=ID is passed and user is signed in, pre-fill technical specs if not overridden
-  if (bikeIdParam) {
+  if (bikeIdParam && user) {
     const parsedBikeId = Number(bikeIdParam);
     if (Number.isInteger(parsedBikeId) && parsedBikeId > 0) {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (user) {
-        const { data: savedBike } = await supabase
-          .from("bikes")
-          .select("bike_type_slug, brake_type, drivetrain_type")
-          .eq("id", parsedBikeId)
-          .eq("user_id", user.id)
-          .maybeSingle();
+      const { data: savedBike } = await supabase
+        .from("bikes")
+        .select("bike_type_slug, brake_type, drivetrain_type")
+        .eq("id", parsedBikeId)
+        .eq("user_id", user.id)
+        .maybeSingle();
 
-        if (savedBike) {
-          if (!tipoSlug) tipoSlug = savedBike.bike_type_slug;
-          if (!frenos && savedBike.brake_type !== "no_se") {
-            frenos = savedBike.brake_type;
-          }
-          if (!transmision && savedBike.drivetrain_type !== "no_se") {
-            transmision = savedBike.drivetrain_type;
-          }
+      if (savedBike) {
+        if (!tipoSlug) tipoSlug = savedBike.bike_type_slug;
+        if (!frenos && savedBike.brake_type !== "no_se") {
+          frenos = savedBike.brake_type;
+        }
+        if (!transmision && savedBike.drivetrain_type !== "no_se") {
+          transmision = savedBike.drivetrain_type;
         }
       }
     }
@@ -185,8 +199,8 @@ async function BuscarResults({ searchParams }: BuscarPageProps) {
     })
     .filter((w): w is WorkshopWithService => w !== null);
 
-  const normalizedUbicacion = ubicacionFilter
-    ? normalizeLocationText(ubicacionFilter)
+  const normalizedUbicacion = freeTextFilter
+    ? normalizeLocationText(freeTextFilter)
     : "";
   const isBroadLocationQuery =
     !normalizedUbicacion ||
@@ -194,17 +208,18 @@ async function BuscarResults({ searchParams }: BuscarPageProps) {
     normalizedUbicacion === "rm" ||
     normalizedUbicacion.includes("metropolitana");
 
-  const baseWorkshops = isBroadLocationQuery
-    ? baseWorkshopsAll
-    : baseWorkshopsAll.filter((workshop) => {
-        const communeLabel =
-          COMMUNES.find((c) => c.slug === workshop.commune_slug)?.label ??
-          workshop.commune_slug;
-        const searchable = normalizeLocationText(
-          `${workshop.address} ${workshop.name} ${communeLabel}`
-        );
-        return searchable.includes(normalizedUbicacion);
-      });
+  const baseWorkshops =
+    isBroadLocationQuery || isUpcomingLocation
+      ? baseWorkshopsAll
+      : baseWorkshopsAll.filter((workshop) => {
+          const communeLabel =
+            COMMUNES.find((c) => c.slug === workshop.commune_slug)?.label ??
+            workshop.commune_slug;
+          const searchable = normalizeLocationText(
+            `${workshop.address} ${workshop.name} ${communeLabel}`
+          );
+          return searchable.includes(normalizedUbicacion);
+        });
 
   const enrichedWorkshops = await Promise.all(
     baseWorkshops.map(async (workshop) => {
@@ -252,14 +267,26 @@ async function BuscarResults({ searchParams }: BuscarPageProps) {
 
   return (
     <>
+      <div>
+        <Link
+          href={user ? "/mi-cuenta" : "/"}
+          className="inline-flex items-center gap-2 text-sm font-semibold text-[#0077B6] hover:text-[#023E8A]"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          {user ? "Volver a Mi cuenta" : "Volver al inicio"}
+        </Link>
+      </div>
+
       <div className="space-y-2">
         <h1 className="text-3xl font-extrabold tracking-tight text-[#023E8A] sm:text-4xl">
           {selectedService.label}
-          {selectedCommune
-            ? ` en ${selectedCommune.label}`
-            : ubicacionFilter
-              ? ` en "${ubicacionFilter}"`
-              : " en Santiago"}
+          {barrioLabel && selectedCommune
+            ? ` en ${barrioLabel} (${selectedCommune.label})`
+            : selectedCommune
+              ? ` en ${selectedCommune.label}`
+              : freeTextFilter
+                ? ` en "${freeTextFilter}"`
+                : " en Santiago"}
           {selectedBikeType ? ` · ${selectedBikeType.label}` : ""}
         </h1>
         <p className="text-sm text-[#4A5872] sm:text-base">
@@ -268,15 +295,25 @@ async function BuscarResults({ searchParams }: BuscarPageProps) {
       </div>
 
       <SearchFilterBar
-        key={`${selectedService.slug}-${comunaSlug}-${tipoSlug}-${frenos}-${transmision}-${orden}-${bikeIdParam}`}
+        key={`${selectedService.slug}-${comunaSlug}-${rawUbicacion}-${tipoSlug}-${frenos}-${transmision}-${orden}-${bikeIdParam}`}
         initialService={selectedService.slug}
         initialCommune={comunaSlug}
+        initialLocationLabel={rawUbicacion || selectedCommune?.label || ""}
         initialBikeType={tipoSlug}
         initialBrakes={frenos}
         initialDrivetrain={transmision}
         initialSort={orden}
         initialBikeId={bikeIdParam || undefined}
       />
+
+      {upcomingLabel && (
+        <div className="flex items-start gap-2.5 rounded-2xl border border-[#ADE8F4] bg-white px-4 py-3 text-xs text-[#023E8A] sm:text-sm">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#0077B6]" aria-hidden="true" />
+          <span>
+            Todavía no tenemos talleres publicados en <strong>{upcomingLabel}</strong>. Mientras llegamos a tu zona, estos talleres activos en Santiago pueden atender tu bicicleta:
+          </span>
+        </div>
+      )}
 
       {hasUnknownSpecs && (
         <div className="flex items-start gap-2.5 rounded-2xl border border-[#ADE8F4] bg-white px-4 py-3 text-xs text-[#023E8A] sm:text-sm">
@@ -434,16 +471,6 @@ export default function BuscarPage({ searchParams }: BuscarPageProps) {
 
       <main className="flex-1 py-8 sm:py-12">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-6">
-          <div>
-            <Link
-              href="/"
-              className="inline-flex items-center gap-2 text-sm font-semibold text-[#0077B6] hover:text-[#023E8A]"
-            >
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              Volver al inicio
-            </Link>
-          </div>
-
           <Suspense
             fallback={
               <div className="rounded-3xl border border-[#ADE8F4] bg-white p-8 text-sm text-[#4A5872]">

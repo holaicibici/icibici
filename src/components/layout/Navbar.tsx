@@ -3,18 +3,25 @@
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { LayoutGroup, motion } from "motion/react";
-import { LogOut, Menu, User, X } from "lucide-react";
+import { LogOut, Menu, X } from "lucide-react";
+import {
+  OPEN_PROFILE_DRAWER_EVENT,
+  ProfileDrawer,
+  type ProfileDrawerTab,
+  type ProfileDrawerUser,
+} from "@/components/perfil/ProfileDrawer";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 import { buttonVariants } from "@/components/ui/button";
 import { MagneticButton } from "@/components/motion/MagneticButton";
 import { TACTILE_SPRING } from "@/components/motion/presets";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
-interface SessionNavUser {
+interface SessionNavUser extends ProfileDrawerUser {
   initials: string;
   label: string;
-  role: string;
 }
 
 function computeInitials(fullName?: string | null, email?: string | null): string {
@@ -54,11 +61,121 @@ export function IcibiciLogo({ dark = false }: { dark?: boolean }) {
   );
 }
 
+const LANDING_NAV_ITEMS = [
+  { href: "/#como-funciona", label: "Cómo funciona", accent: false },
+  { href: "/#talleres-destacados", label: "Talleres destacados", accent: false },
+  { href: "/#preguntas-frecuentes", label: "Preguntas frecuentes", accent: false },
+  { href: "/para-talleres", label: "¿Tienes un taller?", accent: true },
+] as const;
+
+function DesktopLandingLinks() {
+  const pathname = usePathname();
+  const [hoveredNav, setHoveredNav] = React.useState<string | null>(null);
+  const showLandingLinks = pathname === "/" || pathname === "/para-talleres";
+
+  if (!showLandingLinks) {
+    return null;
+  }
+
+  return (
+    <LayoutGroup id="navbar-desktop-links">
+      <nav
+        aria-label="Navegación principal"
+        onMouseLeave={() => setHoveredNav(null)}
+        className="hidden items-center gap-1 lg:flex"
+      >
+        {LANDING_NAV_ITEMS.map((item) => (
+          <Link
+            key={item.href}
+            href={item.href}
+            onMouseEnter={() => setHoveredNav(item.href)}
+            onFocus={() => setHoveredNav(item.href)}
+            onBlur={() => setHoveredNav(null)}
+            className={cn(
+              "relative whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-medium transition-colors",
+              item.accent
+                ? "text-[#0077B6] hover:text-[#023E8A]"
+                : "text-[#4A5872] hover:text-[#023E8A]"
+            )}
+          >
+            {hoveredNav === item.href && (
+              <motion.span
+                layoutId="nav-active-pill"
+                transition={TACTILE_SPRING}
+                className="absolute inset-0 rounded-full bg-[#CAF0F8]/70"
+                aria-hidden="true"
+              />
+            )}
+            <span className="relative z-10">{item.label}</span>
+          </Link>
+        ))}
+      </nav>
+    </LayoutGroup>
+  );
+}
+
+function MobileLandingLinks({ onNavigate }: { onNavigate: () => void }) {
+  const pathname = usePathname();
+  const showLandingLinks = pathname === "/" || pathname === "/para-talleres";
+
+  if (!showLandingLinks) {
+    return null;
+  }
+
+  return (
+    <div className="mb-2 flex flex-col gap-3 border-b border-[#E6EFF6] pb-3">
+      <Link
+        href="/#como-funciona"
+        onClick={onNavigate}
+        className="rounded-lg px-3 py-2 text-sm font-medium text-[#0B132B] hover:bg-[#CAF0F8]/50"
+      >
+        Cómo funciona
+      </Link>
+      <Link
+        href="/#talleres-destacados"
+        onClick={onNavigate}
+        className="rounded-lg px-3 py-2 text-sm font-medium text-[#0B132B] hover:bg-[#CAF0F8]/50"
+      >
+        Talleres destacados
+      </Link>
+      <Link
+        href="/#preguntas-frecuentes"
+        onClick={onNavigate}
+        className="rounded-lg px-3 py-2 text-sm font-medium text-[#0B132B] hover:bg-[#CAF0F8]/50"
+      >
+        Preguntas frecuentes
+      </Link>
+      <Link
+        href="/para-talleres"
+        onClick={onNavigate}
+        className="rounded-lg px-3 py-2 text-sm font-semibold text-[#0077B6] hover:bg-[#CAF0F8]/50"
+      >
+        ¿Tienes un taller?
+      </Link>
+    </div>
+  );
+}
+
 export function Navbar() {
   const [mobileOpen, setMobileOpen] = React.useState(false);
-  const [hoveredNav, setHoveredNav] = React.useState<string | null>(null);
   const [sessionUser, setSessionUser] = React.useState<SessionNavUser | null>(null);
   const [authLoaded, setAuthLoaded] = React.useState(false);
+  const [profileDrawerOpen, setProfileDrawerOpen] = React.useState(false);
+  const [profileDrawerTab, setProfileDrawerTab] =
+    React.useState<ProfileDrawerTab>("perfil");
+
+  React.useEffect(() => {
+    function handleOpenDrawer(e: Event) {
+      const custom = e as CustomEvent<{ tab?: ProfileDrawerTab }>;
+      setProfileDrawerTab(custom.detail?.tab ?? "perfil");
+      setProfileDrawerOpen(true);
+    }
+
+    window.addEventListener(OPEN_PROFILE_DRAWER_EVENT, handleOpenDrawer);
+    return () => {
+      window.removeEventListener(OPEN_PROFILE_DRAWER_EVENT, handleOpenDrawer);
+    };
+  }, []);
 
   React.useEffect(() => {
     const supabase = createClient();
@@ -70,7 +187,9 @@ export function Navbar() {
       if (data.user) {
         const { data: profile } = await supabase
           .from("profiles")
-          .select("role, full_name")
+          .select(
+            "role, full_name, phone, preferred_commune_slug, preferred_notification_channel, avatar_url"
+          )
           .eq("id", data.user.id)
           .maybeSingle();
         if (!mounted) return;
@@ -79,10 +198,29 @@ export function Navbar() {
           (typeof data.user.user_metadata?.full_name === "string"
             ? data.user.user_metadata.full_name
             : "");
+        const metaPhone =
+          profile?.phone ||
+          (typeof data.user.user_metadata?.phone === "string"
+            ? data.user.user_metadata.phone
+            : null);
+        const metaAvatar =
+          profile?.avatar_url ||
+          (typeof data.user.user_metadata?.avatar_url === "string"
+            ? data.user.user_metadata.avatar_url
+            : null);
+
         setSessionUser({
+          id: data.user.id,
+          email: data.user.email ?? "",
+          fullName: metaName,
+          phone: metaPhone,
+          preferredCommuneSlug: profile?.preferred_commune_slug ?? null,
+          preferredNotificationChannel:
+            profile?.preferred_notification_channel ?? "email",
+          avatarUrl: metaAvatar,
+          role: profile?.role ?? "cyclist",
           initials: computeInitials(metaName, data.user.email),
           label: metaName || data.user.email || "Mi cuenta",
-          role: profile?.role ?? "cyclist",
         });
       } else {
         setSessionUser(null);
@@ -99,14 +237,27 @@ export function Navbar() {
           typeof session.user.user_metadata?.full_name === "string"
             ? session.user.user_metadata.full_name
             : "";
+        const metaAvatar =
+          typeof session.user.user_metadata?.avatar_url === "string"
+            ? session.user.user_metadata.avatar_url
+            : null;
         setSessionUser((prev) => ({
-          initials: computeInitials(metaName, session.user.email),
-          label: metaName || session.user.email || "Mi cuenta",
+          id: session.user.id,
+          email: session.user.email ?? "",
+          fullName: prev?.fullName || metaName,
+          phone: prev?.phone ?? null,
+          preferredCommuneSlug: prev?.preferredCommuneSlug ?? null,
+          preferredNotificationChannel:
+            prev?.preferredNotificationChannel ?? "email",
+          avatarUrl: prev?.avatarUrl ?? metaAvatar,
+          initials: computeInitials(prev?.fullName || metaName, session.user.email),
+          label: prev?.fullName || metaName || session.user.email || "Mi cuenta",
           role: prev?.role ?? "cyclist",
         }));
         loadUser();
       } else {
         setSessionUser(null);
+        setProfileDrawerOpen(false);
       }
       setAuthLoaded(true);
     });
@@ -118,48 +269,14 @@ export function Navbar() {
   }, []);
 
   return (
+    <>
     <header className="sticky top-0 z-40 border-b border-[#ADE8F4]/70 bg-white/95 backdrop-blur-md">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-2.5 sm:px-6 lg:px-8">
         <IcibiciLogo />
 
-        <LayoutGroup id="navbar-desktop-links">
-          <nav
-            aria-label="Navegación principal"
-            onMouseLeave={() => setHoveredNav(null)}
-            className="hidden items-center gap-1 lg:flex"
-          >
-            {[
-              { href: "/#como-funciona", label: "Cómo funciona", accent: false },
-              { href: "/#talleres-destacados", label: "Talleres destacados", accent: false },
-              { href: "/#preguntas-frecuentes", label: "Preguntas frecuentes", accent: false },
-              { href: "/para-talleres", label: "¿Tienes un taller?", accent: true },
-            ].map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                onMouseEnter={() => setHoveredNav(item.href)}
-                onFocus={() => setHoveredNav(item.href)}
-                onBlur={() => setHoveredNav(null)}
-                className={cn(
-                  "relative whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-medium transition-colors",
-                  item.accent
-                    ? "text-[#0077B6] hover:text-[#023E8A]"
-                    : "text-[#4A5872] hover:text-[#023E8A]"
-                )}
-              >
-                {hoveredNav === item.href && (
-                  <motion.span
-                    layoutId="nav-active-pill"
-                    transition={TACTILE_SPRING}
-                    className="absolute inset-0 rounded-full bg-[#CAF0F8]/70"
-                    aria-hidden="true"
-                  />
-                )}
-                <span className="relative z-10">{item.label}</span>
-              </Link>
-            ))}
-          </nav>
-        </LayoutGroup>
+        <React.Suspense fallback={null}>
+          <DesktopLandingLinks />
+        </React.Suspense>
 
         <div className="hidden shrink-0 items-center gap-2.5 lg:flex">
           {!authLoaded ? (
@@ -188,16 +305,23 @@ export function Navbar() {
               >
                 Mi cuenta
               </Link>
-              <Link
-                href="/mi-perfil"
+              <button
+                type="button"
+                onClick={() => {
+                  setProfileDrawerTab("perfil");
+                  setProfileDrawerOpen(true);
+                }}
                 title={sessionUser.label}
-                className="inline-flex shrink-0 whitespace-nowrap items-center gap-2 rounded-full border border-[#ADE8F4] bg-[#F7FBFE] py-1 pl-1.5 pr-3 text-xs font-bold text-[#023E8A] transition-colors hover:border-[#0077B6] hover:bg-[#CAF0F8]/50"
+                className="inline-flex shrink-0 whitespace-nowrap items-center gap-2 rounded-full border border-[#ADE8F4] bg-[#F7FBFE] py-1 pl-1.5 pr-3 text-xs font-bold text-[#023E8A] transition-colors hover:border-[#0077B6] hover:bg-[#CAF0F8]/50 cursor-pointer"
               >
-                <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#023E8A] text-[11px] font-extrabold text-white">
-                  {sessionUser.initials}
-                </span>
+                <UserAvatar
+                  avatarUrl={sessionUser.avatarUrl}
+                  initials={sessionUser.initials}
+                  alt={sessionUser.label}
+                  size="sm"
+                />
                 <span>Mi perfil</span>
-              </Link>
+              </button>
               <form action="/auth/signout" method="post">
                 <button
                   type="submit"
@@ -242,35 +366,10 @@ export function Navbar() {
       {mobileOpen && (
         <div className="border-t border-[#ADE8F4]/70 bg-white px-4 py-4 lg:hidden">
           <nav className="flex flex-col gap-3" aria-label="Navegación móvil">
-            <Link
-              href="/#como-funciona"
-              onClick={() => setMobileOpen(false)}
-              className="rounded-lg px-3 py-2 text-sm font-medium text-[#0B132B] hover:bg-[#CAF0F8]/50"
-            >
-              Cómo funciona
-            </Link>
-            <Link
-              href="/#talleres-destacados"
-              onClick={() => setMobileOpen(false)}
-              className="rounded-lg px-3 py-2 text-sm font-medium text-[#0B132B] hover:bg-[#CAF0F8]/50"
-            >
-              Talleres destacados
-            </Link>
-            <Link
-              href="/#preguntas-frecuentes"
-              onClick={() => setMobileOpen(false)}
-              className="rounded-lg px-3 py-2 text-sm font-medium text-[#0B132B] hover:bg-[#CAF0F8]/50"
-            >
-              Preguntas frecuentes
-            </Link>
-            <Link
-              href="/para-talleres"
-              onClick={() => setMobileOpen(false)}
-              className="rounded-lg px-3 py-2 text-sm font-semibold text-[#0077B6] hover:bg-[#CAF0F8]/50"
-            >
-              ¿Tienes un taller?
-            </Link>
-            <div className="mt-2 border-t border-[#E6EFF6] pt-3">
+            <React.Suspense fallback={null}>
+              <MobileLandingLinks onNavigate={() => setMobileOpen(false)} />
+            </React.Suspense>
+            <div>
               {sessionUser ? (
                 <div className="flex flex-col gap-2">
                   {sessionUser.role === "admin" && (
@@ -298,14 +397,26 @@ export function Navbar() {
                   >
                     Mi cuenta
                   </Link>
-                  <Link
-                    href="/mi-perfil"
-                    onClick={() => setMobileOpen(false)}
-                    className={cn(buttonVariants({ variant: "outline", size: "md" }), "w-full")}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileOpen(false);
+                      setProfileDrawerTab("perfil");
+                      setProfileDrawerOpen(true);
+                    }}
+                    className={cn(
+                      buttonVariants({ variant: "outline", size: "md" }),
+                      "w-full"
+                    )}
                   >
-                    <User className="h-4 w-4" aria-hidden="true" />
-                    Mi perfil ({sessionUser.initials})
-                  </Link>
+                    <UserAvatar
+                      avatarUrl={sessionUser.avatarUrl}
+                      initials={sessionUser.initials}
+                      alt={sessionUser.label}
+                      size="sm"
+                    />
+                    <span>Mi perfil</span>
+                  </button>
                   <form action="/auth/signout" method="post">
                     <button
                       type="submit"
@@ -339,5 +450,29 @@ export function Navbar() {
         </div>
       )}
     </header>
+
+    {sessionUser && (
+      <ProfileDrawer
+        open={profileDrawerOpen}
+        onOpenChange={setProfileDrawerOpen}
+        activeTab={profileDrawerTab}
+        onTabChange={setProfileDrawerTab}
+        user={sessionUser}
+        onProfileUpdated={(patch) => {
+          setSessionUser((prev) => {
+            if (!prev) return prev;
+            const nextFullName = patch.fullName ?? prev.fullName;
+            return {
+              ...prev,
+              ...patch,
+              fullName: nextFullName,
+              initials: computeInitials(nextFullName, prev.email),
+              label: nextFullName || prev.email || "Mi cuenta",
+            };
+          });
+        }}
+      />
+    )}
+    </>
   );
 }

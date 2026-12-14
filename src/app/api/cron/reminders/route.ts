@@ -46,8 +46,9 @@ async function handleReminders(request: NextRequest) {
   }
 
   const nowMs = Date.now();
-  const windowStart = new Date(nowMs + 20 * 60 * 60 * 1000).toISOString();
-  const windowEnd = new Date(nowMs + 28 * 60 * 60 * 1000).toISOString();
+  // Ventana de 24 h (12 h a 36 h hacia adelante) compatible con cron diario en Vercel Hobby
+  const windowStart = new Date(nowMs + 12 * 60 * 60 * 1000).toISOString();
+  const windowEnd = new Date(nowMs + 36 * 60 * 60 * 1000).toISOString();
 
   const { data: candidates, error } = await admin
     .from("bookings")

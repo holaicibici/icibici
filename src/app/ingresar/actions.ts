@@ -2,10 +2,19 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { isValidEmail } from "@/lib/auth/validation";
 import { createClient } from "@/lib/supabase/server";
 
 export interface AuthActionState {
   error?: string;
+  fieldErrors?: {
+    email?: string;
+    password?: string;
+  };
+  values?: {
+    email?: string;
+  };
+  unconfirmedEmail?: string;
 }
 
 function sanitizeNextPath(raw: FormDataEntryValue | null): string | null {
@@ -38,8 +47,23 @@ export async function signInAction(
   const password = String(formData.get("password") ?? "");
   const nextPath = sanitizeNextPath(formData.get("next"));
 
-  if (!email || !password) {
-    return { error: "Ingresa tu correo electrónico y tu contraseña." };
+  const fieldErrors: AuthActionState["fieldErrors"] = {};
+  if (!email) {
+    fieldErrors.email = "Ingresa tu correo electrónico.";
+  } else if (!isValidEmail(email)) {
+    fieldErrors.email =
+      "Ingresa un correo electrónico válido (ej. nombre@correo.cl).";
+  }
+  if (!password) {
+    fieldErrors.password = "Ingresa tu contraseña.";
+  }
+
+  if (fieldErrors.email || fieldErrors.password) {
+    return {
+      error: "Revisa los campos marcados para continuar.",
+      fieldErrors,
+      values: { email },
+    };
   }
 
   const supabase = await createClient();
@@ -49,7 +73,12 @@ export async function signInAction(
   });
 
   if (error) {
-    return { error: mapLoginError(error.message) };
+    const isUnconfirmed = error.message.toLowerCase().includes("email not confirmed");
+    return {
+      error: mapLoginError(error.message),
+      values: { email },
+      ...(isUnconfirmed ? { unconfirmedEmail: email } : {}),
+    };
   }
 
   let destination = nextPath;
@@ -66,6 +95,7 @@ export async function signInAction(
         error: profile.suspended_reason
           ? `Tu cuenta está suspendida: ${profile.suspended_reason}`
           : "Tu cuenta está suspendida. Contáctanos si crees que es un error.",
+        values: { email },
       };
     }
 

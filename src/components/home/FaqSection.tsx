@@ -57,7 +57,7 @@ export function FaqSection() {
           as="h2"
           inView
           lines={["Preguntas frecuentes"]}
-          className="mb-10 text-center text-3xl font-bold tracking-tight text-[#023E8A] sm:text-4xl"
+          className="mb-10 text-center text-4xl font-extrabold tracking-tight text-[#023E8A] sm:text-5xl"
         />
 
         <Accordion items={FAQ_ITEMS} defaultOpenId="costo-para-mi" />

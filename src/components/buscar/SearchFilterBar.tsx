@@ -3,12 +3,15 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { ArrowUpDown, Bike, Disc3, MapPin, Search, Settings2, Wrench } from "lucide-react";
-import { BIKE_TYPES, COMMUNES, SERVICE_GROUPS } from "@/lib/catalog";
+import { BIKE_TYPES, SERVICE_GROUPS } from "@/lib/catalog";
+import { findBestLocationMatch, type LocationOption } from "@/lib/locations";
+import { LocationAutocomplete } from "@/components/search/LocationAutocomplete";
 import { Button } from "@/components/ui/button";
 
 interface SearchFilterBarProps {
   initialService: string;
   initialCommune: string;
+  initialLocationLabel: string;
   initialBikeType: string;
   initialBrakes: string;
   initialDrivetrain: string;
@@ -19,6 +22,7 @@ interface SearchFilterBarProps {
 export function SearchFilterBar({
   initialService,
   initialCommune,
+  initialLocationLabel,
   initialBikeType,
   initialBrakes,
   initialDrivetrain,
@@ -27,7 +31,15 @@ export function SearchFilterBar({
 }: SearchFilterBarProps) {
   const router = useRouter();
   const [servicio, setServicio] = React.useState(initialService);
-  const [comuna, setComuna] = React.useState(initialCommune);
+  const [locationQuery, setLocationQuery] = React.useState(initialLocationLabel);
+  const [selectedLocation, setSelectedLocation] =
+    React.useState<LocationOption | null>(() =>
+      initialLocationLabel
+        ? findBestLocationMatch(initialLocationLabel)
+        : initialCommune
+          ? findBestLocationMatch(initialCommune)
+          : null
+    );
   const [tipo, setTipo] = React.useState(initialBikeType);
   const [frenos, setFrenos] = React.useState(initialBrakes);
   const [transmision, setTransmision] = React.useState(initialDrivetrain);
@@ -37,7 +49,24 @@ export function SearchFilterBar({
     e.preventDefault();
     const params = new URLSearchParams();
     if (servicio) params.set("servicio", servicio);
-    if (comuna) params.set("comuna", comuna);
+
+    const trimmedLocation = locationQuery.trim();
+    if (trimmedLocation) {
+      const matched = selectedLocation ?? findBestLocationMatch(trimmedLocation);
+      if (matched) {
+        if (matched.communeSlug) {
+          params.set("comuna", matched.communeSlug);
+          if (matched.kind === "barrio") {
+            params.set("ubicacion", matched.label);
+          }
+        } else if (!(matched.kind === "region" && matched.hasActiveWorkshops)) {
+          params.set("ubicacion", matched.label);
+        }
+      } else {
+        params.set("ubicacion", trimmedLocation);
+      }
+    }
+
     if (tipo) params.set("tipo", tipo);
     if (frenos) params.set("frenos", frenos);
     if (transmision) params.set("transmision", transmision);
@@ -66,7 +95,7 @@ export function SearchFilterBar({
             id="buscar-servicio"
             value={servicio}
             onChange={(e) => setServicio(e.target.value)}
-            className="h-11 w-full rounded-xl border border-[#ADE8F4] bg-[#F7FBFE] px-3 text-sm font-medium text-[#0B132B]"
+            className="h-11 w-full rounded-xl border border-[#ADE8F4] bg-[#F7FBFE] px-3 font-sans text-sm font-medium text-[#0B132B]"
           >
             {SERVICE_GROUPS.map((group) => (
               <optgroup key={group.slug} label={group.category}>
@@ -76,29 +105,6 @@ export function SearchFilterBar({
                   </option>
                 ))}
               </optgroup>
-            ))}
-          </select>
-        </div>
-
-        <div className="flex flex-col gap-1.5">
-          <label
-            htmlFor="buscar-comuna"
-            className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#023E8A]"
-          >
-            <MapPin className="h-3.5 w-3.5 text-[#0077B6]" aria-hidden="true" />
-            Comuna
-          </label>
-          <select
-            id="buscar-comuna"
-            value={comuna}
-            onChange={(e) => setComuna(e.target.value)}
-            className="h-11 w-full rounded-xl border border-[#ADE8F4] bg-[#F7FBFE] px-3 text-sm font-medium text-[#0B132B]"
-          >
-            <option value="">Todas las comunas</option>
-            {COMMUNES.map((c) => (
-              <option key={c.slug} value={c.slug}>
-                {c.label}
-              </option>
             ))}
           </select>
         </div>
@@ -115,7 +121,7 @@ export function SearchFilterBar({
             id="buscar-tipo"
             value={tipo}
             onChange={(e) => setTipo(e.target.value)}
-            className="h-11 w-full rounded-xl border border-[#ADE8F4] bg-[#F7FBFE] px-3 text-sm font-medium text-[#0B132B]"
+            className="h-11 w-full rounded-xl border border-[#ADE8F4] bg-[#F7FBFE] px-3 font-sans text-sm font-medium text-[#0B132B]"
           >
             <option value="">Cualquier tipo</option>
             {BIKE_TYPES.map((b) => (
@@ -124,6 +130,26 @@ export function SearchFilterBar({
               </option>
             ))}
           </select>
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <label
+            htmlFor="buscar-ubicacion"
+            className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#023E8A]"
+          >
+            <MapPin className="h-3.5 w-3.5 text-[#0077B6]" aria-hidden="true" />
+            Región, comuna o barrio
+          </label>
+          <LocationAutocomplete
+            id="buscar-ubicacion"
+            value={locationQuery}
+            onChange={(val, opt) => {
+              setLocationQuery(val);
+              setSelectedLocation(opt);
+            }}
+            placeholder="Todas las comunas o busca tu sector"
+            inputClassName="h-11 text-sm"
+          />
         </div>
       </div>
 
@@ -140,7 +166,7 @@ export function SearchFilterBar({
             id="buscar-frenos"
             value={frenos}
             onChange={(e) => setFrenos(e.target.value)}
-            className="h-11 w-full rounded-xl border border-[#ADE8F4] bg-[#F7FBFE] px-3 text-sm font-medium text-[#0B132B]"
+            className="h-11 w-full rounded-xl border border-[#ADE8F4] bg-[#F7FBFE] px-3 font-sans text-sm font-medium text-[#0B132B]"
           >
             <option value="">Cualquiera / No sé</option>
             <option value="mecanico">Mecánicos</option>
@@ -160,7 +186,7 @@ export function SearchFilterBar({
             id="buscar-transmision"
             value={transmision}
             onChange={(e) => setTransmision(e.target.value)}
-            className="h-11 w-full rounded-xl border border-[#ADE8F4] bg-[#F7FBFE] px-3 text-sm font-medium text-[#0B132B]"
+            className="h-11 w-full rounded-xl border border-[#ADE8F4] bg-[#F7FBFE] px-3 font-sans text-sm font-medium text-[#0B132B]"
           >
             <option value="">Cualquiera / No sé</option>
             <option value="mecanica">Mecánica</option>
@@ -180,7 +206,7 @@ export function SearchFilterBar({
             id="buscar-orden"
             value={orden}
             onChange={(e) => setOrden(e.target.value)}
-            className="h-11 w-full rounded-xl border border-[#ADE8F4] bg-[#F7FBFE] px-3 text-sm font-medium text-[#0B132B]"
+            className="h-11 w-full rounded-xl border border-[#ADE8F4] bg-[#F7FBFE] px-3 font-sans text-sm font-medium text-[#0B132B]"
           >
             <option value="recomendados">Recomendados</option>
             <option value="precio_asc">Menor precio</option>

@@ -54,7 +54,7 @@ export function BenefitsBentoSection() {
           as="h2"
           inView
           lines={["Lo que icibici hace por ti", "(y por tu bici)"]}
-          className="max-w-2xl text-3xl font-extrabold tracking-tight text-[#023E8A] sm:text-4xl"
+          className="max-w-3xl text-4xl font-extrabold tracking-tight text-[#023E8A] sm:text-5xl"
         />
 
         <div className="mt-12 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">

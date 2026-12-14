@@ -67,6 +67,15 @@ export default function TerminosPage() {
                 Al finalizar el servicio, el taller genera un código QR único de retiro enviado al correo o WhatsApp indicado por el ciclista. Presentar este código confirma la entrega de la bicicleta, actualiza la ficha técnica de desgaste de componentes y habilita la evaluación verificada del taller en cinco dimensiones.
               </p>
             </section>
+
+            <section className="space-y-2">
+              <h2 className="text-lg font-bold text-[#023E8A]">
+                4. Requisitos de edad y uso de cuenta
+              </h2>
+              <p className="text-sm leading-relaxed text-[#4A5872]">
+                Para crear una cuenta o agendar un servicio en icibici debes ser mayor de 18 años. Los servicios para bicicletas pertenecientes a menores de edad deben ser agendados y retirados por un padre, madre o adulto responsable.
+              </p>
+            </section>
           </div>
         </div>
       </main>
