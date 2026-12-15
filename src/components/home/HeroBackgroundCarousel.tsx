@@ -12,19 +12,24 @@ export interface HeroSlide {
 
 export const HERO_SLIDES: readonly HeroSlide[] = [
   {
-    src: "/images/ima_hero.jpg",
-    alt: "Ciclistas recorriendo una ruta de montaña al atardecer",
+    src: "/images/hero-slide-1.jpeg",
+    alt: "Mecánico ajustando los frenos de una bicicleta azul en el taller",
     objectPosition: "object-center",
   },
   {
-    src: "/images/eval-puntualidad.jpg",
-    alt: "Ciclista retirando su bicicleta lista frente a un taller luminoso",
+    src: "/images/hero-slide-2.jpg",
+    alt: "Niño con casco saltando en bicicleta sobre una rampa en el skatepark",
     objectPosition: "object-[center_35%]",
   },
   {
-    src: "/images/eval-trabajo.jpg",
-    alt: "Mecánico ajustando la transmisión de una bicicleta en el taller",
-    objectPosition: "object-center",
+    src: "/images/hero-slide-3.jpg",
+    alt: "Mecánico regulando la transmisión trasera de una bicicleta de ruta",
+    objectPosition: "object-[center_30%]",
+  },
+  {
+    src: "/images/hero-slide-4.jpeg",
+    alt: "Dos ciclistas subiendo una ruta costera de montaña al atardecer",
+    objectPosition: "object-[center_60%]",
   },
 ];
 
@@ -140,6 +145,7 @@ export function HeroBackgroundCarousel() {
               )}
             >
               <Image
+                unoptimized
                 src={slide.src}
                 alt={slide.alt}
                 fill

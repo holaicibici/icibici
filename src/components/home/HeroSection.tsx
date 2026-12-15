@@ -57,14 +57,10 @@ export function HeroSection() {
         <HeroBackgroundCarousel />
       </ParallaxMedia>
 
-      {/* Layered scrim: full-bleed dark gradient + centered radial halo behind headline/subtitle for WCAG-grade legibility on bright photos */}
+      {/* Subtle 45% overlay over the hero photos */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#030B1A]/60 via-[#030B1A]/45 to-[#030B1A]/65"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_70%_50%_at_50%_38%,rgba(2,10,24,0.58)_0%,rgba(2,10,24,0.22)_58%,transparent_100%)]"
+        className="pointer-events-none absolute inset-0 bg-[#030B1A]/45"
       />
 
       <div className="relative z-10 mx-auto flex w-full max-w-5xl flex-col items-center px-4 py-16 text-center sm:px-6 sm:py-24 lg:px-8">

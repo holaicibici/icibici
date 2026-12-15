@@ -20,9 +20,9 @@ import { signUpAction, type RegisterActionState } from "./actions";
 const initialState: RegisterActionState = {};
 
 const REGISTER_SIDE_PANEL: AuthSidePanel = {
-  imageSrc: "/images/woman-cyclist.jpg",
-  imageAlt: "Ciclista sonriendo junto a su bicicleta",
-  imagePosition: "object-[center_20%]",
+  imageSrc: "/images/hero-slide-4.jpeg",
+  imageAlt: "Dos ciclistas subiendo una ruta costera de montaña al atardecer",
+  imagePosition: "object-[46%_center]",
   eyebrow: "Cuenta gratuita",
   title: "Tu bici siempre lista para la próxima salida",
   subtitle:
