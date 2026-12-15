@@ -10,6 +10,7 @@ import {
   type BookingTokenRecord,
 } from "@/components/reservas/BookingDetailManager";
 import { buttonVariants } from "@/components/ui/button";
+import { generatePickupQrDataUrl } from "@/lib/qr";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 
@@ -80,7 +81,7 @@ async function MiReservaContent({ params, searchParams }: MiReservaPageProps) {
     );
   }
 
-  const [{ data: slots }, { data: reportRaw }] = await Promise.all([
+  const [{ data: slots }, { data: reportRaw }, pickupQrDataUrl] = await Promise.all([
     booking.status === "confirmed"
       ? supabase.rpc("get_workshop_available_slots", {
           p_workshop_id: booking.workshop_id,
@@ -90,6 +91,7 @@ async function MiReservaContent({ params, searchParams }: MiReservaPageProps) {
     supabase.rpc("get_booking_report_by_token", {
       p_token: token,
     }),
+    generatePickupQrDataUrl(booking.pickup_qr_code),
   ]);
 
   const report = (reportRaw ?? {}) as BookingReportPayload;
@@ -108,6 +110,7 @@ async function MiReservaContent({ params, searchParams }: MiReservaPageProps) {
 
       <BookingDetailManager
         booking={booking}
+        pickupQrDataUrl={pickupQrDataUrl}
         availableSlots={slots ?? []}
         report={{
           mechanic_notes: report.mechanic_notes ?? null,

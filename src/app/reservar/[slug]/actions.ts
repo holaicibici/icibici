@@ -4,7 +4,16 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient, hasAdminClientEnv } from "@/lib/supabase/admin";
-import { notifyBookingConfirmed } from "@/lib/notifications/dispatch";
+import {
+  isValidChileanMobileDigits,
+  isValidEmail,
+  sanitizeChileanMobileDigits,
+  toStoredChileanPhone,
+} from "@/lib/auth/validation";
+import {
+  notifyBookingConfirmed,
+  notifyWorkshopNewBooking,
+} from "@/lib/notifications/dispatch";
 import {
   createSplitCheckoutPreference,
   getValidWorkshopSellerToken,
@@ -102,12 +111,16 @@ export async function createBookingAction(
   if (!customerName || customerName.length < 2) {
     return { error: "Ingresa tu nombre completo." };
   }
-  if (!customerEmail || !customerEmail.includes("@")) {
+  if (!customerEmail || !isValidEmail(customerEmail)) {
     return { error: "Ingresa un correo electrónico válido." };
   }
-  if (!customerPhone || customerPhone.length < 7) {
-    return { error: "Ingresa un teléfono móvil válido para enviarte avisos." };
+  const phoneDigits = sanitizeChileanMobileDigits(customerPhone);
+  if (!isValidChileanMobileDigits(phoneDigits)) {
+    return {
+      error: "Ingresa un celular chileno válido de 9 dígitos (ej. 9 1234 5678).",
+    };
   }
+  const normalizedPhone = toStoredChileanPhone(phoneDigits);
   if (!bikeBrand) {
     return { error: "Indica la marca de tu bicicleta." };
   }
@@ -152,7 +165,7 @@ export async function createBookingAction(
     p_scheduled_time: scheduledTime,
     p_customer_name: customerName,
     p_customer_email: customerEmail,
-    p_customer_phone: customerPhone,
+    p_customer_phone: normalizedPhone,
     p_preferred_notification_channel: preferredChannel,
     p_bike_brand: bikeBrand,
     p_bike_model: bikeModel,
@@ -249,26 +262,61 @@ export async function createBookingAction(
 
   // Simulated / zero-cost confirmed booking fallback
   if (detail) {
-    await notifyBookingConfirmed({
-      bookingId: created.booking_id,
-      email: customerEmail,
-      phone: customerPhone,
-      preferredChannel,
-      payload: {
-        customerName,
-        bookingCode: detail.booking_code,
-        workshopName: detail.workshop_name,
-        workshopAddress: detail.workshop_address,
-        serviceLabel: detail.service_label,
-        scheduledDate: detail.scheduled_date,
-        scheduledTime: detail.scheduled_time,
-        priceClp: Number(detail.price_clp),
-        discountClp: Number(detail.discount_clp ?? 0),
-        couponCode: couponCode || null,
-        pickupQrCode: detail.pickup_qr_code,
-        guestToken: created.guest_token,
-      },
-    });
+    await Promise.allSettled([
+      notifyBookingConfirmed({
+        bookingId: created.booking_id,
+        email: customerEmail,
+        phone: normalizedPhone,
+        preferredChannel,
+        payload: {
+          customerName,
+          bookingCode: detail.booking_code,
+          workshopName: detail.workshop_name,
+          workshopAddress: detail.workshop_address,
+          serviceLabel: detail.service_label,
+          scheduledDate: detail.scheduled_date,
+          scheduledTime: detail.scheduled_time,
+          priceClp: Number(detail.price_clp),
+          discountClp: Number(detail.discount_clp ?? 0),
+          couponCode: couponCode || null,
+          pickupQrCode: detail.pickup_qr_code,
+          guestToken: created.guest_token,
+          bikeBrand: detail.bike_brand,
+          bikeModel: detail.bike_model,
+          bikeTypeSlug: detail.bike_type_slug,
+          bikeBrakeType: detail.bike_brake_type,
+          bikeDrivetrainType: detail.bike_drivetrain_type,
+          notes: detail.notes,
+          paymentMethod: detail.payment_method,
+          paymentStatus: detail.payment_status,
+        },
+      }),
+      notifyWorkshopNewBooking({
+        bookingId: created.booking_id,
+        workshopId,
+        payload: {
+          workshopName: detail.workshop_name,
+          bookingCode: detail.booking_code,
+          serviceLabel: detail.service_label,
+          scheduledDate: detail.scheduled_date,
+          scheduledTime: detail.scheduled_time,
+          priceClp: Number(detail.price_clp),
+          discountClp: Number(detail.discount_clp ?? 0),
+          couponCode: couponCode || null,
+          paymentMethod: detail.payment_method,
+          paymentStatus: detail.payment_status,
+          customerName,
+          customerEmail,
+          customerPhone: normalizedPhone,
+          bikeBrand: detail.bike_brand,
+          bikeModel: detail.bike_model,
+          bikeTypeSlug: detail.bike_type_slug,
+          bikeBrakeType: detail.bike_brake_type,
+          bikeDrivetrainType: detail.bike_drivetrain_type,
+          notes: detail.notes,
+        },
+      }),
+    ]);
   }
 
   revalidatePath("/mi-cuenta");

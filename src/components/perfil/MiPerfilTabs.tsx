@@ -96,6 +96,8 @@ interface MiPerfilTabsProps {
   componentStatuses: ComponentStatusRecord[];
   bookings: ProfileBookingRecord[];
   initialTab: PerfilTabKey;
+  controlledTab?: PerfilTabKey;
+  hideTabBar?: boolean;
 }
 
 export const SELECT_ACCOUNT_TAB_EVENT = "icibici:select-account-tab";
@@ -394,9 +396,12 @@ export function MiPerfilTabs({
   componentStatuses,
   bookings,
   initialTab,
+  controlledTab,
+  hideTabBar = false,
 }: MiPerfilTabsProps) {
   const router = useRouter();
   const [activeTab, setActiveTab] = React.useState<PerfilTabKey>(initialTab);
+  const currentTab = controlledTab ?? activeTab;
   const [modalOpen, setModalOpen] = React.useState(false);
   const [editingBike, setEditingBike] = React.useState<BikeRecord | null>(null);
   const [expandedBikeId, setExpandedBikeId] = React.useState<number | null>(null);
@@ -466,68 +471,69 @@ export function MiPerfilTabs({
       aria-label="Actividad de tu cuenta"
       className="scroll-mt-24 space-y-6"
     >
-      {/* 3 tabs integrated in dashboard */}
-      <div
-        role="tablist"
-        aria-label="Secciones de mi cuenta"
-        className="flex flex-wrap gap-2 rounded-2xl border border-[#ADE8F4] bg-white p-1.5 shadow-[0_6px_24px_rgba(2,62,138,0.04)]"
-      >
-        {TAB_DEFINITIONS.map((tab, index) => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.key;
-          const countLabel =
-            tab.key === "bicicletas"
-              ? ` (${activeBikes.length})`
-              : tab.key === "reservas" && activeBookings.length > 0
-                ? ` (${activeBookings.length})`
-                : tab.key === "historial" && pastBookings.length > 0
-                  ? ` (${pastBookings.length})`
-                  : "";
-          return (
-            <button
-              key={tab.key}
-              id={`tab-${tab.key}`}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              aria-controls={`panel-${tab.key}`}
-              tabIndex={isActive ? 0 : -1}
-              onClick={() => switchTab(tab.key)}
-              onKeyDown={(e) => {
-                if (e.key === "ArrowRight") {
-                  e.preventDefault();
-                  const next = TAB_DEFINITIONS[(index + 1) % TAB_DEFINITIONS.length];
-                  switchTab(next.key);
-                  document.getElementById(`tab-${next.key}`)?.focus();
-                } else if (e.key === "ArrowLeft") {
-                  e.preventDefault();
-                  const prev =
-                    TAB_DEFINITIONS[
-                      (index - 1 + TAB_DEFINITIONS.length) % TAB_DEFINITIONS.length
-                    ];
-                  switchTab(prev.key);
-                  document.getElementById(`tab-${prev.key}`)?.focus();
-                }
-              }}
-              className={cn(
-                "inline-flex min-h-[44px] flex-1 min-w-[140px] items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors duration-200 cursor-pointer",
-                isActive
-                  ? "bg-[#023E8A] text-white shadow-sm"
-                  : "text-[#4A5872] hover:bg-[#CAF0F8]/50 hover:text-[#023E8A]"
-              )}
-            >
-              <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>
-                {tab.label}
-                {countLabel}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+      {!hideTabBar && (
+        <div
+          role="tablist"
+          aria-label="Secciones de mi cuenta"
+          className="flex flex-wrap gap-2 rounded-2xl border border-[#ADE8F4] bg-white p-1.5 shadow-[0_6px_24px_rgba(2,62,138,0.04)]"
+        >
+          {TAB_DEFINITIONS.map((tab, index) => {
+            const Icon = tab.icon;
+            const isActive = currentTab === tab.key;
+            const countLabel =
+              tab.key === "bicicletas"
+                ? ` (${activeBikes.length})`
+                : tab.key === "reservas" && activeBookings.length > 0
+                  ? ` (${activeBookings.length})`
+                  : tab.key === "historial" && pastBookings.length > 0
+                    ? ` (${pastBookings.length})`
+                    : "";
+            return (
+              <button
+                key={tab.key}
+                id={`tab-${tab.key}`}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                aria-controls={`panel-${tab.key}`}
+                tabIndex={isActive ? 0 : -1}
+                onClick={() => switchTab(tab.key)}
+                onKeyDown={(e) => {
+                  if (e.key === "ArrowRight") {
+                    e.preventDefault();
+                    const next = TAB_DEFINITIONS[(index + 1) % TAB_DEFINITIONS.length];
+                    switchTab(next.key);
+                    document.getElementById(`tab-${next.key}`)?.focus();
+                  } else if (e.key === "ArrowLeft") {
+                    e.preventDefault();
+                    const prev =
+                      TAB_DEFINITIONS[
+                        (index - 1 + TAB_DEFINITIONS.length) % TAB_DEFINITIONS.length
+                      ];
+                    switchTab(prev.key);
+                    document.getElementById(`tab-${prev.key}`)?.focus();
+                  }
+                }}
+                className={cn(
+                  "inline-flex min-h-[44px] flex-1 min-w-[140px] items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors duration-200 cursor-pointer",
+                  isActive
+                    ? "bg-[#023E8A] text-white shadow-sm"
+                    : "text-[#4A5872] hover:bg-[#CAF0F8]/50 hover:text-[#023E8A]"
+                )}
+              >
+                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>
+                  {tab.label}
+                  {countLabel}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* TAB 1: Mis reservas (PF3) */}
-      {activeTab === "reservas" && (
+      {currentTab === "reservas" && (
         <section
           id="panel-reservas"
           role="tabpanel"
@@ -653,7 +659,7 @@ export function MiPerfilTabs({
       )}
 
       {/* TAB 2: Mis bicicletas (PF5 + PF2 + A4 + Q14 + M5) */}
-      {activeTab === "bicicletas" && (
+      {currentTab === "bicicletas" && (
         <section
           id="panel-bicicletas"
           role="tabpanel"
@@ -942,7 +948,7 @@ export function MiPerfilTabs({
       )}
 
       {/* TAB 3: Historial (PF4) */}
-      {activeTab === "historial" && (
+      {currentTab === "historial" && (
         <section
           id="panel-historial"
           role="tabpanel"

@@ -5,7 +5,10 @@ import {
   getValidWorkshopSellerToken,
   verifyMercadoPagoWebhookSignature,
 } from "@/lib/payments/mercadopago";
-import { notifyBookingConfirmed } from "@/lib/notifications/dispatch";
+import {
+  notifyBookingConfirmed,
+  notifyWorkshopNewBooking,
+} from "@/lib/notifications/dispatch";
 import type { Json } from "@/types/database";
 
 export async function GET() {
@@ -133,18 +136,27 @@ export async function POST(request: NextRequest) {
     .select(
       `
       id,
+      workshop_id,
       booking_code,
       guest_token,
       status,
       payment_status,
+      payment_method,
       customer_name,
       customer_email,
       customer_phone,
       preferred_notification_channel,
+      bike_brand,
+      bike_model,
+      bike_type_slug,
+      bike_brake_type,
+      bike_drivetrain_type,
+      notes,
       service_label,
       scheduled_date,
       scheduled_time,
       price_clp,
+      discount_clp,
       coupon_code,
       pickup_qr_code,
       workshops(name, address)
@@ -203,25 +215,62 @@ export async function POST(request: NextRequest) {
       ? booking.workshops[0]
       : booking.workshops;
 
-    await notifyBookingConfirmed({
-      bookingId: booking.id,
-      email: booking.customer_email,
-      phone: booking.customer_phone,
-      preferredChannel: booking.preferred_notification_channel,
-      payload: {
-        customerName: booking.customer_name,
-        bookingCode: booking.booking_code,
-        workshopName: ws?.name ?? "Taller icibici",
-        workshopAddress: ws?.address ?? "",
-        serviceLabel: booking.service_label,
-        scheduledDate: booking.scheduled_date,
-        scheduledTime: booking.scheduled_time,
-        priceClp: booking.price_clp,
-        couponCode: booking.coupon_code,
-        pickupQrCode: booking.pickup_qr_code,
-        guestToken: booking.guest_token,
-      },
-    });
+    await Promise.allSettled([
+      notifyBookingConfirmed({
+        bookingId: booking.id,
+        email: booking.customer_email,
+        phone: booking.customer_phone,
+        preferredChannel: booking.preferred_notification_channel,
+        payload: {
+          customerName: booking.customer_name,
+          bookingCode: booking.booking_code,
+          workshopName: ws?.name ?? "Taller icibici",
+          workshopAddress: ws?.address ?? "",
+          serviceLabel: booking.service_label,
+          scheduledDate: booking.scheduled_date,
+          scheduledTime: booking.scheduled_time,
+          priceClp: booking.price_clp,
+          discountClp: booking.discount_clp ?? 0,
+          couponCode: booking.coupon_code,
+          pickupQrCode: booking.pickup_qr_code,
+          guestToken: booking.guest_token,
+          bikeBrand: booking.bike_brand,
+          bikeModel: booking.bike_model,
+          bikeTypeSlug: booking.bike_type_slug,
+          bikeBrakeType: booking.bike_brake_type,
+          bikeDrivetrainType: booking.bike_drivetrain_type,
+          notes: booking.notes,
+          paymentMethod: booking.payment_method,
+          paymentStatus: nextPaymentStatus,
+          paymentReference: String(mpPayment.id),
+        },
+      }),
+      notifyWorkshopNewBooking({
+        bookingId: booking.id,
+        workshopId: booking.workshop_id,
+        payload: {
+          workshopName: ws?.name ?? "Taller icibici",
+          bookingCode: booking.booking_code,
+          serviceLabel: booking.service_label,
+          scheduledDate: booking.scheduled_date,
+          scheduledTime: booking.scheduled_time,
+          priceClp: booking.price_clp,
+          discountClp: booking.discount_clp ?? 0,
+          couponCode: booking.coupon_code,
+          paymentMethod: booking.payment_method,
+          paymentStatus: nextPaymentStatus,
+          customerName: booking.customer_name,
+          customerEmail: booking.customer_email,
+          customerPhone: booking.customer_phone,
+          bikeBrand: booking.bike_brand,
+          bikeModel: booking.bike_model,
+          bikeTypeSlug: booking.bike_type_slug,
+          bikeBrakeType: booking.bike_brake_type,
+          bikeDrivetrainType: booking.bike_drivetrain_type,
+          notes: booking.notes,
+        },
+      }),
+    ]);
   }
 
   await admin

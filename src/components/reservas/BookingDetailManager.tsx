@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -13,6 +14,7 @@ import {
   Clock,
   Copy,
   CreditCard,
+  Download,
   ExternalLink,
   MapPin,
   Phone,
@@ -111,6 +113,7 @@ export interface BookingReportPayload {
 
 interface BookingDetailManagerProps {
   booking: BookingTokenRecord;
+  pickupQrDataUrl: string;
   availableSlots: AvailableSlotOption[];
   report: {
     mechanic_notes: string | null;
@@ -167,6 +170,7 @@ function useAccessibleDialog(open: boolean, onClose: () => void) {
 
 export function BookingDetailManager({
   booking,
+  pickupQrDataUrl,
   availableSlots,
   report,
   isNew,
@@ -521,6 +525,30 @@ export function BookingDetailManager({
               {DRIVETRAIN_LABELS[booking.bike_drivetrain_type] ??
                 booking.bike_drivetrain_type}
             </p>
+            <p className="text-xs text-[#4A5872]">
+              Medio de pago:{" "}
+              <span className="font-semibold text-[#023E8A]">
+                {booking.payment_method === "debito"
+                  ? "Tarjeta de débito (Redcompra / Webpay)"
+                  : booking.payment_method === "credito"
+                    ? "Tarjeta de crédito"
+                    : booking.payment_method}
+              </span>{" "}
+              · Estado:{" "}
+              <span className="font-semibold text-[#023E8A]">
+                {booking.payment_status === "paid"
+                  ? "Pagado en línea"
+                  : booking.payment_status === "simulated_paid"
+                    ? "Confirmada (pago en modo prueba)"
+                    : booking.payment_status === "pending"
+                      ? "Pago pendiente"
+                      : booking.payment_status === "refunded"
+                        ? "Reembolsado"
+                        : booking.payment_status === "failed"
+                          ? "Pago rechazado"
+                          : booking.payment_status}
+              </span>
+            </p>
             {booking.notes && (
               <p className="text-xs text-[#4A5872]">
                 Nota para el mecánico: {booking.notes}
@@ -767,12 +795,31 @@ export function BookingDetailManager({
               <QrCode className="h-5 w-5 text-[#48CAE4]" aria-hidden="true" />
             </div>
 
-            <div className="rounded-2xl bg-white p-5 text-center text-[#023E8A] space-y-2">
-              <QrCode className="mx-auto h-20 w-20 text-[#023E8A]" aria-hidden="true" />
+            <div className="rounded-2xl bg-white p-5 text-center text-[#023E8A] space-y-2.5">
+              <Image
+                unoptimized
+                src={pickupQrDataUrl}
+                alt={`Código QR de retiro ${booking.pickup_qr_code}`}
+                width={196}
+                height={196}
+                className="mx-auto h-48 w-48 rounded-xl"
+              />
               <p className="font-mono text-base font-extrabold tracking-wider">
                 {booking.pickup_qr_code}
               </p>
             </div>
+
+            <a
+              href={pickupQrDataUrl}
+              download={`qr-${booking.booking_code}.png`}
+              className={cn(
+                buttonVariants({ variant: "outline", size: "sm" }),
+                "w-full border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+              )}
+            >
+              <Download className="h-4 w-4" aria-hidden="true" />
+              Descargar QR (PNG)
+            </a>
 
             <p className="text-xs leading-relaxed text-[#CAF0F8]">
               Presenta este código en <strong>{booking.workshop_name}</strong> al retirar tu bicicleta para certificar la entrega y recibir el informe de piezas en tu cuenta.

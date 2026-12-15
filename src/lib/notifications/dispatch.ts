@@ -6,6 +6,7 @@ import {
   sendBookingConfirmedEmail,
   sendBookingReminder24hEmail,
   sendPickupReviewInviteEmail,
+  sendWorkshopNewBookingEmail,
   type SendEmailResult,
 } from "@/lib/email/resend";
 import {
@@ -24,6 +25,7 @@ import type {
   BookingConfirmedEmailInput,
   BookingReminder24hEmailInput,
   PickupReviewInviteEmailInput,
+  WorkshopNewBookingEmailInput,
 } from "@/lib/email/templates";
 
 export type NotificationChannel = "email" | "whatsapp" | "both";
@@ -110,7 +112,9 @@ export async function notifyBookingConfirmed(input: {
   email: string;
   phone?: string | null;
   preferredChannel?: string | null;
-  payload: Omit<BookingConfirmedEmailInput, "manageUrl"> & { guestToken: string };
+  payload: Omit<BookingConfirmedEmailInput, "manageUrl" | "qrCid"> & {
+    guestToken: string;
+  };
 }) {
   const channel = normalizeChannel(input.preferredChannel);
 
@@ -248,4 +252,69 @@ export async function notifyBookingCancelled(input: {
     const waRes = await sendWhatsAppTextMessage({ toPhone: input.phone, body });
     await logWhatsAppResult(input.bookingId, "booking_cancelled", input.phone, waRes);
   }
+}
+
+async function resolveWorkshopNotificationEmail(
+  workshopId: number
+): Promise<string | null> {
+  try {
+    const admin = createAdminClient();
+    if (admin) {
+      const { data: ws } = await admin
+        .from("workshops")
+        .select("owner_id")
+        .eq("id", workshopId)
+        .maybeSingle();
+
+      if (ws?.owner_id) {
+        const userRes = await admin.auth.admin.getUserById(ws.owner_id);
+        const ownerEmail = userRes.data?.user?.email?.trim();
+        if (ownerEmail) {
+          return ownerEmail;
+        }
+      }
+    }
+  } catch (err) {
+    console.warn(
+      "[icibici notification] No se pudo resolver correo del dueño del taller:",
+      err
+    );
+  }
+
+  return (
+    process.env.WORKSHOP_NOTIFICATION_FALLBACK_EMAIL?.trim() ||
+    process.env.RESEND_OVERRIDE_TO?.trim() ||
+    null
+  );
+}
+
+export async function notifyWorkshopNewBooking(input: {
+  bookingId?: number | null;
+  workshopId: number;
+  payload: Omit<WorkshopNewBookingEmailInput, "panelUrl">;
+}) {
+  const workshopEmail = await resolveWorkshopNotificationEmail(input.workshopId);
+
+  if (!workshopEmail) {
+    await recordNotificationLog({
+      bookingId: input.bookingId,
+      channel: "email",
+      eventType: "workshop_new_booking",
+      recipient: `workshop:${input.workshopId}`,
+      status: "skipped",
+      errorMessage: "Sin correo de propietario configurado para el taller.",
+    });
+    return;
+  }
+
+  const emailRes = await sendWorkshopNewBookingEmail(
+    workshopEmail,
+    input.payload
+  );
+  await logEmailResult(
+    input.bookingId,
+    "workshop_new_booking",
+    workshopEmail,
+    emailRes
+  );
 }

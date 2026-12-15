@@ -1,4 +1,4 @@
-import { Resend } from "resend";
+import { Resend, type Attachment } from "resend";
 import {
   buildBikeReadyQrEmail,
   buildBookingCancelledEmail,
@@ -6,6 +6,7 @@ import {
   buildBookingReminder24hEmail,
   buildPickupReviewInviteEmail,
   buildWorkshopDecisionEmail,
+  buildWorkshopNewBookingEmail,
   injectTestOverrideBanner,
   type BikeReadyQrEmailInput,
   type BookingCancelledEmailInput,
@@ -13,7 +14,9 @@ import {
   type BookingReminder24hEmailInput,
   type PickupReviewInviteEmailInput,
   type WorkshopDecisionEmailInput,
+  type WorkshopNewBookingEmailInput,
 } from "@/lib/email/templates";
+import { generatePickupQrPngBuffer, PICKUP_QR_CID } from "@/lib/qr";
 
 export interface SendEmailResult {
   sent: boolean;
@@ -34,6 +37,7 @@ export async function sendTransactionalEmail(input: {
   subject: string;
   html: string;
   text: string;
+  attachments?: Attachment[];
 }): Promise<SendEmailResult> {
   const apiKey = process.env.RESEND_API_KEY?.trim();
   if (!apiKey) {
@@ -62,6 +66,7 @@ export async function sendTransactionalEmail(input: {
       subject: finalSubject,
       html: finalHtml,
       text: finalText,
+      ...(input.attachments?.length ? { attachments: input.attachments } : {}),
     });
 
     if (error) {
@@ -81,22 +86,62 @@ export async function sendTransactionalEmail(input: {
   }
 }
 
+async function buildInlineQrAttachment(
+  pickupQrCode: string,
+  bookingCode: string
+): Promise<Attachment[]> {
+  try {
+    const pngBuffer = await generatePickupQrPngBuffer(pickupQrCode);
+    return [
+      {
+        filename: `qr-${bookingCode}.png`,
+        content: pngBuffer,
+        contentType: "image/png",
+        contentId: PICKUP_QR_CID,
+      },
+    ];
+  } catch (err) {
+    console.warn("[icibici email] No se pudo generar PNG del QR para adjuntar:", err);
+    return [];
+  }
+}
+
 export async function sendBookingConfirmedEmail(
   to: string,
-  data: Omit<BookingConfirmedEmailInput, "manageUrl"> & { guestToken: string }
+  data: Omit<BookingConfirmedEmailInput, "manageUrl" | "qrCid"> & {
+    guestToken: string;
+  }
 ): Promise<SendEmailResult> {
   const manageUrl = `${getSiteBaseUrl()}/mi-reserva/${data.guestToken}`;
-  const msg = buildBookingConfirmedEmail({ ...data, manageUrl });
-  return sendTransactionalEmail({ to, ...msg });
+  const attachments = await buildInlineQrAttachment(
+    data.pickupQrCode,
+    data.bookingCode
+  );
+  const msg = buildBookingConfirmedEmail({
+    ...data,
+    manageUrl,
+    qrCid: attachments.length > 0 ? PICKUP_QR_CID : null,
+  });
+  return sendTransactionalEmail({ to, ...msg, attachments });
 }
 
 export async function sendBikeReadyQrEmail(
   to: string,
-  data: Omit<BikeReadyQrEmailInput, "manageUrl"> & { guestToken: string }
+  data: Omit<BikeReadyQrEmailInput, "manageUrl" | "qrCid"> & {
+    guestToken: string;
+  }
 ): Promise<SendEmailResult> {
   const manageUrl = `${getSiteBaseUrl()}/mi-reserva/${data.guestToken}`;
-  const msg = buildBikeReadyQrEmail({ ...data, manageUrl });
-  return sendTransactionalEmail({ to, ...msg });
+  const attachments = await buildInlineQrAttachment(
+    data.pickupQrCode,
+    data.bookingCode
+  );
+  const msg = buildBikeReadyQrEmail({
+    ...data,
+    manageUrl,
+    qrCid: attachments.length > 0 ? PICKUP_QR_CID : null,
+  });
+  return sendTransactionalEmail({ to, ...msg, attachments });
 }
 
 export async function sendPickupReviewInviteEmail(
@@ -132,5 +177,14 @@ export async function sendBookingReminder24hEmail(
 ): Promise<SendEmailResult> {
   const manageUrl = `${getSiteBaseUrl()}/mi-reserva/${data.guestToken}`;
   const msg = buildBookingReminder24hEmail({ ...data, manageUrl });
+  return sendTransactionalEmail({ to, ...msg });
+}
+
+export async function sendWorkshopNewBookingEmail(
+  to: string,
+  data: Omit<WorkshopNewBookingEmailInput, "panelUrl">
+): Promise<SendEmailResult> {
+  const panelUrl = `${getSiteBaseUrl()}/talleres`;
+  const msg = buildWorkshopNewBookingEmail({ ...data, panelUrl });
   return sendTransactionalEmail({ to, ...msg });
 }

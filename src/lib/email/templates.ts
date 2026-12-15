@@ -1,5 +1,40 @@
-import { formatClp } from "@/lib/catalog";
+import {
+  BIKE_TYPES,
+  BRAKE_LABELS,
+  DRIVETRAIN_LABELS,
+  formatClp,
+} from "@/lib/catalog";
 import { formatBookingDate, formatBookingTime } from "@/lib/bookings";
+
+function resolveBikeTypeLabel(slug?: string | null): string {
+  if (!slug) return "Por confirmar";
+  return BIKE_TYPES.find((t) => t.slug === slug)?.label ?? slug;
+}
+
+function resolveBrakeLabel(brake?: string | null): string {
+  if (!brake) return "No especificado";
+  return BRAKE_LABELS[brake] ?? brake;
+}
+
+function resolveDrivetrainLabel(drivetrain?: string | null): string {
+  if (!drivetrain) return "No especificado";
+  return DRIVETRAIN_LABELS[drivetrain] ?? drivetrain;
+}
+
+function formatPaymentMethodLabel(method?: string | null): string {
+  if (method === "debito") return "Tarjeta de débito (Redcompra / Webpay)";
+  if (method === "credito") return "Tarjeta de crédito";
+  return method || "Pago en línea";
+}
+
+function formatPaymentStatusLabel(status?: string | null): string {
+  if (status === "paid") return "Pagado en línea";
+  if (status === "simulated_paid") return "Confirmada (pago en modo prueba)";
+  if (status === "pending") return "Pago pendiente";
+  if (status === "refunded") return "Reembolsado";
+  if (status === "failed") return "Pago rechazado";
+  return status || "Confirmado";
+}
 
 export interface EmailMessageContent {
   subject: string;
@@ -100,6 +135,16 @@ export interface BookingConfirmedEmailInput {
   couponCode?: string | null;
   pickupQrCode: string;
   manageUrl: string;
+  bikeBrand?: string | null;
+  bikeModel?: string | null;
+  bikeTypeSlug?: string | null;
+  bikeBrakeType?: string | null;
+  bikeDrivetrainType?: string | null;
+  notes?: string | null;
+  paymentMethod?: string | null;
+  paymentStatus?: string | null;
+  paymentReference?: string | null;
+  qrCid?: string | null;
 }
 
 export function buildBookingConfirmedEmail(
@@ -113,6 +158,43 @@ export function buildBookingConfirmedEmail(
       ? `<tr><td style="padding:6px 0;color:#4A5872;">Cupón aplicado (${escapeHtml(input.couponCode ?? "DESCUENTO")})</td><td align="right" style="padding:6px 0;font-weight:700;color:#047857;">-${escapeHtml(formatClp(input.discountClp))}</td></tr>`
       : "";
 
+  const paymentMethodLine = input.paymentMethod
+    ? `<tr><td style="padding:6px 0;color:#4A5872;">Medio de pago</td><td align="right" style="padding:6px 0;font-weight:600;color:#0B132B;">${escapeHtml(formatPaymentMethodLabel(input.paymentMethod))}</td></tr>`
+    : "";
+  const paymentStatusLine = input.paymentStatus
+    ? `<tr><td style="padding:6px 0;color:#4A5872;">Estado del pago</td><td align="right" style="padding:6px 0;font-weight:700;color:#047857;">${escapeHtml(formatPaymentStatusLabel(input.paymentStatus))}</td></tr>`
+    : "";
+  const paymentRefLine = input.paymentReference
+    ? `<tr><td style="padding:6px 0;color:#4A5872;">N° operación Mercado Pago</td><td align="right" style="padding:6px 0;font-family:monospace;font-weight:700;color:#023E8A;">${escapeHtml(input.paymentReference)}</td></tr>`
+    : "";
+
+  const hasBikeInfo = Boolean(input.bikeBrand || input.bikeTypeSlug);
+  const bikeTitleText = [
+    input.bikeBrand || "Bicicleta",
+    input.bikeModel || "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const bikeTypeText = resolveBikeTypeLabel(input.bikeTypeSlug);
+  const brakeText = resolveBrakeLabel(input.bikeBrakeType);
+  const drivetrainText = resolveDrivetrainLabel(input.bikeDrivetrainType);
+
+  const bikeBlockHtml = hasBikeInfo
+    ? `
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:16px;background-color:#FFFFFF;border:1px solid #E6EFF6;border-radius:16px;padding:16px 20px;font-size:13px;">
+      <tr><td colspan="2" style="padding:0 0 8px;font-size:11px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#0077B6;">Tu bicicleta</td></tr>
+      <tr><td style="padding:4px 0;color:#4A5872;">Bicicleta</td><td align="right" style="padding:4px 0;font-weight:700;color:#0B132B;">${escapeHtml(bikeTitleText)} · ${escapeHtml(bikeTypeText)}</td></tr>
+      <tr><td style="padding:4px 0;color:#4A5872;">Frenos / Transmisión</td><td align="right" style="padding:4px 0;color:#0B132B;">${escapeHtml(brakeText)} · ${escapeHtml(drivetrainText)}</td></tr>
+      ${input.notes ? `<tr><td colspan="2" style="padding:8px 0 0;color:#4A5872;"><strong>Nota para el mecánico:</strong> ${escapeHtml(input.notes)}</td></tr>` : ""}
+    </table>`
+    : "";
+
+  const qrImageHtml = input.qrCid
+    ? `<div style="margin:0 auto 12px;display:inline-block;background-color:#FFFFFF;padding:12px;border-radius:14px;border:1px solid #ADE8F4;">
+        <img src="cid:${escapeHtml(input.qrCid)}" width="180" height="180" alt="Código QR de retiro ${escapeHtml(input.pickupQrCode)}" style="display:block;border-radius:8px;" />
+      </div><br/>`
+    : "";
+
   const bodyHtml = `
     <p style="margin:0 0 16px;">Hola <strong>${escapeHtml(firstName)}</strong>, tu hora en <strong>${escapeHtml(input.workshopName)}</strong> quedó confirmada.</p>
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#F7FBFE;border:1px solid #ADE8F4;border-radius:16px;padding:18px 20px;font-size:14px;">
@@ -120,14 +202,26 @@ export function buildBookingConfirmedEmail(
       <tr><td style="padding:6px 0;color:#4A5872;">Servicio</td><td align="right" style="padding:6px 0;font-weight:700;color:#0B132B;">${escapeHtml(input.serviceLabel)}</td></tr>
       <tr><td style="padding:6px 0;color:#4A5872;">Recepción en taller</td><td align="right" style="padding:6px 0;font-weight:700;color:#0B132B;">${escapeHtml(dateLabel)} · ${escapeHtml(timeLabel)}</td></tr>
       <tr><td style="padding:6px 0;color:#4A5872;">Dirección</td><td align="right" style="padding:6px 0;color:#0B132B;">${escapeHtml(input.workshopAddress)}</td></tr>
+      ${paymentMethodLine}
+      ${paymentStatusLine}
+      ${paymentRefLine}
       ${discountLine}
       <tr><td style="padding:10px 0 4px;border-top:1px solid #ADE8F4;font-weight:700;color:#023E8A;">Total fijo (IVA incl.)</td><td align="right" style="padding:10px 0 4px;border-top:1px solid #ADE8F4;font-size:18px;font-weight:800;color:#023E8A;">${escapeHtml(formatClp(input.priceClp))}</td></tr>
     </table>
-    <div style="margin-top:18px;padding:16px 18px;background-color:#CAF0F8;border-radius:14px;font-size:13px;color:#023E8A;">
+    ${bikeBlockHtml}
+    <div style="margin-top:18px;padding:18px;background-color:#CAF0F8;border-radius:16px;font-size:13px;color:#023E8A;text-align:center;">
+      ${qrImageHtml}
       <strong>Código QR de retiro:</strong> <span style="font-family:monospace;font-weight:800;">${escapeHtml(input.pickupQrCode)}</span><br/>
-      Guarda este correo. Desde el botón de abajo puedes reagendar una vez sin costo o cancelar con reembolso 100% hasta 24 h antes.
+      <span style="display:inline-block;margin-top:6px;">Guarda este correo. Desde el botón de abajo puedes ver tu QR, reagendar una vez sin costo o cancelar hasta 24 h antes.</span>
     </div>
   `;
+
+  const bikeTextLine = hasBikeInfo
+    ? `\nBicicleta: ${bikeTitleText} (${bikeTypeText}) · Frenos: ${brakeText} · Transmisión: ${drivetrainText}${input.notes ? `\nNota: ${input.notes}` : ""}`
+    : "";
+  const paymentTextLine = input.paymentStatus
+    ? `\nEstado del pago: ${formatPaymentStatusLabel(input.paymentStatus)}${input.paymentMethod ? ` · ${formatPaymentMethodLabel(input.paymentMethod)}` : ""}${input.paymentReference ? ` · Op. ${input.paymentReference}` : ""}`
+    : "";
 
   return {
     subject: `Reserva confirmada ${input.bookingCode} · ${input.workshopName}`,
@@ -140,7 +234,7 @@ export function buildBookingConfirmedEmail(
       ctaUrl: input.manageUrl,
       footerNote: "Este enlace es personal y te permite gestionar tu reserva incluso sin iniciar sesión.",
     }),
-    text: `Hola ${firstName}, tu reserva ${input.bookingCode} en ${input.workshopName} (${input.workshopAddress}) quedó confirmada.\nServicio: ${input.serviceLabel}\nRecepción: ${dateLabel} ${timeLabel}\nTotal: ${formatClp(input.priceClp)}\nCódigo QR de retiro: ${input.pickupQrCode}\nGestiona tu reserva aquí: ${input.manageUrl}`,
+    text: `Hola ${firstName}, tu reserva ${input.bookingCode} en ${input.workshopName} (${input.workshopAddress}) quedó confirmada.\nServicio: ${input.serviceLabel}\nRecepción: ${dateLabel} ${timeLabel}${bikeTextLine}${paymentTextLine}\nTotal: ${formatClp(input.priceClp)}\nCódigo QR de retiro: ${input.pickupQrCode}\nGestiona tu reserva aquí: ${input.manageUrl}`,
   };
 }
 
@@ -158,6 +252,7 @@ export interface BikeReadyQrEmailInput {
     note?: string;
   }[];
   manageUrl: string;
+  qrCid?: string | null;
 }
 
 const STATUS_BADGE: Record<
@@ -190,10 +285,17 @@ export function buildBikeReadyQrEmail(
     })
     .join("");
 
+  const qrImageHtml = input.qrCid
+    ? `<div style="margin:12px auto 10px;display:inline-block;background-color:#FFFFFF;padding:12px;border-radius:14px;">
+        <img src="cid:${escapeHtml(input.qrCid)}" width="180" height="180" alt="Código QR de retiro ${escapeHtml(input.pickupQrCode)}" style="display:block;border-radius:8px;" />
+      </div>`
+    : "";
+
   const bodyHtml = `
     <p style="margin:0 0 16px;">Hola <strong>${escapeHtml(firstName)}</strong>, <strong>${escapeHtml(input.workshopName)}</strong> terminó tu servicio de <strong>${escapeHtml(input.serviceLabel)}</strong>. Ya puedes pasar a retirar tu bicicleta.</p>
     <div style="margin:18px 0;padding:20px;background-color:#023E8A;border-radius:18px;text-align:center;color:#FFFFFF;">
       <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#90E0EF;">Presenta este código al retirar</div>
+      ${qrImageHtml}
       <div style="margin-top:8px;font-family:monospace;font-size:24px;font-weight:800;letter-spacing:0.06em;color:#FFFFFF;">${escapeHtml(input.pickupQrCode)}</div>
       <div style="margin-top:8px;font-size:12px;color:#CAF0F8;">Dirección: ${escapeHtml(input.workshopAddress)}</div>
     </div>
@@ -400,5 +502,82 @@ export function buildBookingReminder24hEmail(
       ctaUrl: input.manageUrl,
     }),
     text: `Hola ${firstName}, recordatorio de tu reserva ${input.bookingCode} en ${input.workshopName}.\nServicio: ${input.serviceLabel}\nFecha y hora: ${dateLabel} ${timeLabel} hrs\nDirección: ${input.workshopAddress}\nVer reserva: ${input.manageUrl}`,
+  };
+}
+
+export interface WorkshopNewBookingEmailInput {
+  workshopName: string;
+  bookingCode: string;
+  serviceLabel: string;
+  scheduledDate: string;
+  scheduledTime: string;
+  priceClp: number;
+  discountClp?: number;
+  couponCode?: string | null;
+  paymentMethod?: string | null;
+  paymentStatus?: string | null;
+  customerName: string;
+  customerEmail: string;
+  customerPhone: string;
+  bikeBrand: string;
+  bikeModel?: string | null;
+  bikeTypeSlug: string;
+  bikeBrakeType?: string | null;
+  bikeDrivetrainType?: string | null;
+  notes?: string | null;
+  panelUrl: string;
+}
+
+export function buildWorkshopNewBookingEmail(
+  input: WorkshopNewBookingEmailInput
+): EmailMessageContent {
+  const dateLabel = formatBookingDate(input.scheduledDate);
+  const timeLabel = formatBookingTime(input.scheduledTime);
+  const bikeTitle = [input.bikeBrand, input.bikeModel || ""]
+    .filter(Boolean)
+    .join(" ");
+  const bikeTypeLabel = resolveBikeTypeLabel(input.bikeTypeSlug);
+  const brakeLabel = resolveBrakeLabel(input.bikeBrakeType);
+  const drivetrainLabel = resolveDrivetrainLabel(input.bikeDrivetrainType);
+  const discountLine =
+    input.discountClp && input.discountClp > 0
+      ? `<tr><td style="padding:5px 0;color:#4A5872;">Cupón (${escapeHtml(input.couponCode ?? "DESCUENTO")})</td><td align="right" style="padding:5px 0;font-weight:700;color:#047857;">-${escapeHtml(formatClp(input.discountClp))}</td></tr>`
+      : "";
+
+  const bodyHtml = `
+    <p style="margin:0 0 16px;">Recibiste una nueva reserva confirmada en <strong>${escapeHtml(input.workshopName)}</strong>.</p>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#F7FBFE;border:1px solid #ADE8F4;border-radius:16px;padding:18px 20px;font-size:14px;">
+      <tr><td style="padding:5px 0;color:#4A5872;">Código</td><td align="right" style="padding:5px 0;font-family:monospace;font-weight:800;color:#023E8A;">${escapeHtml(input.bookingCode)}</td></tr>
+      <tr><td style="padding:5px 0;color:#4A5872;">Recepción agendada</td><td align="right" style="padding:5px 0;font-weight:700;color:#0B132B;">${escapeHtml(dateLabel)} · ${escapeHtml(timeLabel)} hrs</td></tr>
+      <tr><td style="padding:5px 0;color:#4A5872;">Servicio</td><td align="right" style="padding:5px 0;font-weight:700;color:#0B132B;">${escapeHtml(input.serviceLabel)}</td></tr>
+      <tr><td style="padding:5px 0;color:#4A5872;">Pago</td><td align="right" style="padding:5px 0;font-weight:600;color:#047857;">${escapeHtml(formatPaymentStatusLabel(input.paymentStatus))}${input.paymentMethod ? ` (${escapeHtml(formatPaymentMethodLabel(input.paymentMethod))})` : ""}</td></tr>
+      ${discountLine}
+      <tr><td style="padding:10px 0 4px;border-top:1px solid #ADE8F4;font-weight:700;color:#023E8A;">Total servicio</td><td align="right" style="padding:10px 0 4px;border-top:1px solid #ADE8F4;font-size:17px;font-weight:800;color:#023E8A;">${escapeHtml(formatClp(input.priceClp))}</td></tr>
+    </table>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:16px;background-color:#FFFFFF;border:1px solid #E6EFF6;border-radius:16px;padding:16px 20px;font-size:13px;">
+      <tr><td colspan="2" style="padding:0 0 8px;font-size:11px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#0077B6;">Bicicleta a recibir</td></tr>
+      <tr><td style="padding:4px 0;color:#4A5872;">Modelo / Tipo</td><td align="right" style="padding:4px 0;font-weight:700;color:#0B132B;">${escapeHtml(bikeTitle)} · ${escapeHtml(bikeTypeLabel)}</td></tr>
+      <tr><td style="padding:4px 0;color:#4A5872;">Frenos / Transmisión</td><td align="right" style="padding:4px 0;color:#0B132B;">${escapeHtml(brakeLabel)} · ${escapeHtml(drivetrainLabel)}</td></tr>
+      ${input.notes ? `<tr><td colspan="2" style="padding:8px 0 0;color:#4A5872;"><strong>Comentario del ciclista:</strong> ${escapeHtml(input.notes)}</td></tr>` : ""}
+    </table>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:16px;background-color:#FFFFFF;border:1px solid #E6EFF6;border-radius:16px;padding:16px 20px;font-size:13px;">
+      <tr><td colspan="2" style="padding:0 0 8px;font-size:11px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#0077B6;">Datos del ciclista</td></tr>
+      <tr><td style="padding:4px 0;color:#4A5872;">Nombre</td><td align="right" style="padding:4px 0;font-weight:700;color:#0B132B;">${escapeHtml(input.customerName)}</td></tr>
+      <tr><td style="padding:4px 0;color:#4A5872;">Teléfono</td><td align="right" style="padding:4px 0;color:#0B132B;">${escapeHtml(input.customerPhone)}</td></tr>
+      <tr><td style="padding:4px 0;color:#4A5872;">Correo</td><td align="right" style="padding:4px 0;color:#0B132B;">${escapeHtml(input.customerEmail)}</td></tr>
+    </table>
+  `;
+
+  return {
+    subject: `Nueva reserva ${input.bookingCode} · ${dateLabel} ${timeLabel} hrs`,
+    html: renderEmailShell({
+      preheader: `${input.customerName} agendó ${input.serviceLabel} para el ${dateLabel} a las ${timeLabel} hrs.`,
+      badgeText: "Nueva reserva",
+      title: "¡Nueva bicicleta agendada!",
+      bodyHtml,
+      ctaLabel: "Ver reserva en mi panel",
+      ctaUrl: input.panelUrl,
+    }),
+    text: `Nueva reserva ${input.bookingCode} en ${input.workshopName}.\nRecepción: ${dateLabel} ${timeLabel} hrs\nServicio: ${input.serviceLabel} (${formatClp(input.priceClp)})\nPago: ${formatPaymentStatusLabel(input.paymentStatus)}\nBicicleta: ${bikeTitle} (${bikeTypeLabel}) · Frenos: ${brakeLabel} · Transmisión: ${drivetrainLabel}${input.notes ? `\nComentario: ${input.notes}` : ""}\nCiclista: ${input.customerName} · ${input.customerPhone} · ${input.customerEmail}\nPanel del taller: ${input.panelUrl}`,
   };
 }

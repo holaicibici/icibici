@@ -20,11 +20,13 @@ export interface AccountBikeOption {
 interface QuickSearchWithSessionProps {
   bikes: AccountBikeOption[];
   defaultCommune: string;
+  onManageBikes?: () => void;
 }
 
 export function QuickSearchWithSession({
   bikes,
   defaultCommune,
+  onManageBikes,
 }: QuickSearchWithSessionProps) {
   const router = useRouter();
   const [servicio, setServicio] = React.useState("mantencion-general");
@@ -87,7 +89,9 @@ export function QuickSearchWithSession({
         </h2>
         <button
           type="button"
-          onClick={() => focusAccountTab("bicicletas")}
+          onClick={() =>
+            onManageBikes ? onManageBikes() : focusAccountTab("bicicletas")
+          }
           className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0077B6] hover:text-[#023E8A] cursor-pointer"
         >
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -199,7 +203,9 @@ export function QuickSearchWithSession({
           ¿Aún no registras tu bicicleta?{" "}
           <button
             type="button"
-            onClick={() => focusAccountTab("bicicletas")}
+            onClick={() =>
+              onManageBikes ? onManageBikes() : focusAccountTab("bicicletas")
+            }
             className="font-bold text-[#0077B6] underline cursor-pointer"
           >
             Agrégala aquí

@@ -23,6 +23,13 @@ import {
   formatClp,
 } from "@/lib/catalog";
 import { formatBookingDate, formatBookingTime } from "@/lib/bookings";
+import {
+  isValidChileanMobileDigits,
+  isValidEmail,
+  sanitizeChileanMobileDigits,
+  suggestEmailCorrection,
+} from "@/lib/auth/validation";
+import { ChilePhoneInput } from "@/components/auth/ChilePhoneInput";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
@@ -178,12 +185,23 @@ export function BookingFlowClient({
   const [customerEmail, setCustomerEmail] = React.useState<string>(
     initialProfile.email
   );
-  const [customerPhone, setCustomerPhone] = React.useState<string>(
-    initialProfile.phone
+  const [emailTouched, setEmailTouched] = React.useState<boolean>(false);
+  const [phoneDigits, setPhoneDigits] = React.useState<string>(() =>
+    sanitizeChileanMobileDigits(initialProfile.phone)
   );
+  const [phoneTouched, setPhoneTouched] = React.useState<boolean>(false);
   const [preferredChannel, setPreferredChannel] = React.useState<string>(
     initialProfile.preferredChannel || "email"
   );
+
+  const emailSuggestion = React.useMemo(
+    () => suggestEmailCorrection(customerEmail),
+    [customerEmail]
+  );
+  const emailHasError =
+    emailTouched && customerEmail.trim().length > 0 && !isValidEmail(customerEmail);
+  const phoneHasError =
+    phoneTouched && !isValidChileanMobileDigits(phoneDigits);
   const [paymentMethod, setPaymentMethod] = React.useState<"credito" | "debito">(
     "credito"
   );
@@ -687,9 +705,37 @@ export function BookingFlowClient({
                   required
                   value={customerEmail}
                   onChange={(e) => setCustomerEmail(e.target.value)}
+                  onBlur={() => setEmailTouched(true)}
+                  aria-invalid={emailHasError || undefined}
                   placeholder="tu@correo.cl"
-                  className="h-11 w-full rounded-xl border border-[#ADE8F4] bg-[#F7FBFE] px-3.5 text-sm text-[#0B132B]"
+                  className={cn(
+                    "h-12 w-full rounded-xl border px-3.5 text-sm text-[#0B132B] focus:outline-none focus:ring-4",
+                    emailHasError
+                      ? "border-rose-400 bg-rose-50/40 focus:border-rose-500 focus:ring-rose-200/60"
+                      : "border-[#ADE8F4] bg-[#F7FBFE] focus:border-[#0077B6] focus:bg-white focus:ring-[#00B4D8]/20"
+                  )}
                 />
+                {emailHasError && (
+                  <p className="text-xs font-medium text-rose-700">
+                    Revisa el formato de tu correo para recibir tu código QR.
+                  </p>
+                )}
+                {emailSuggestion && (
+                  <p className="text-xs text-[#4A5872]">
+                    ¿Quisiste decir{" "}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCustomerEmail(emailSuggestion);
+                        setEmailTouched(true);
+                      }}
+                      className="font-bold text-[#0077B6] underline hover:text-[#023E8A] cursor-pointer"
+                    >
+                      {emailSuggestion}
+                    </button>
+                    ?
+                  </p>
+                )}
               </div>
 
               <div className="space-y-1.5">
@@ -699,16 +745,19 @@ export function BookingFlowClient({
                 >
                   Teléfono móvil (WhatsApp) *
                 </label>
-                <input
+                <ChilePhoneInput
                   id="book-phone"
                   name="customer_phone"
-                  type="tel"
-                  required
-                  value={customerPhone}
-                  onChange={(e) => setCustomerPhone(e.target.value)}
-                  placeholder="+56 9 1234 5678"
-                  className="h-11 w-full rounded-xl border border-[#ADE8F4] bg-[#F7FBFE] px-3.5 text-sm text-[#0B132B]"
+                  digits={phoneDigits}
+                  onDigitsChange={setPhoneDigits}
+                  onBlur={() => setPhoneTouched(true)}
+                  hasError={phoneHasError}
                 />
+                {phoneHasError && (
+                  <p className="text-xs font-medium text-rose-700">
+                    Ingresa los 9 dígitos de tu celular (ej. 9 1234 5678).
+                  </p>
+                )}
               </div>
 
               <div className="space-y-1.5">

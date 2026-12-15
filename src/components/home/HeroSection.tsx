@@ -57,10 +57,14 @@ export function HeroSection() {
         <HeroBackgroundCarousel />
       </ParallaxMedia>
 
-      {/* Neutral gradient scrim so all hero slides stay vivid while white text stays legible */}
+      {/* Layered scrim: full-bleed dark gradient + centered radial halo behind headline/subtitle for WCAG-grade legibility on bright photos */}
       <div
         aria-hidden="true"
-        className="absolute inset-0 bg-gradient-to-b from-black/30 via-black/25 to-black/50"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#030B1A]/60 via-[#030B1A]/45 to-[#030B1A]/65"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_70%_50%_at_50%_38%,rgba(2,10,24,0.58)_0%,rgba(2,10,24,0.22)_58%,transparent_100%)]"
       />
 
       <div className="relative z-10 mx-auto flex w-full max-w-5xl flex-col items-center px-4 py-16 text-center sm:px-6 sm:py-24 lg:px-8">
@@ -69,11 +73,11 @@ export function HeroSection() {
           inView={false}
           stagger={0.08}
           lines={["Agendar tu bici", "nunca fue tan ICI."]}
-          className="max-w-3xl text-balance text-4xl font-extrabold tracking-tight text-white [text-shadow:0_2px_18px_rgba(0,0,0,0.45)] sm:text-5xl lg:text-6xl lg:leading-[1.06]"
+          className="max-w-3xl text-balance text-4xl font-extrabold tracking-tight text-white [text-shadow:0_2px_24px_rgba(0,0,0,0.65),0_1px_4px_rgba(0,0,0,0.45)] sm:text-5xl lg:text-6xl lg:leading-[1.06]"
         />
 
         <EditorialFade inView={false} delay={0.18} yOffset={14}>
-          <p className="mt-5 max-w-2xl text-pretty text-base font-medium leading-relaxed text-white [text-shadow:0_1px_12px_rgba(0,0,0,0.5)] sm:text-lg">
+          <p className="mt-5 max-w-2xl text-pretty text-base font-medium leading-relaxed text-white [text-shadow:0_2px_16px_rgba(0,0,0,0.75),0_1px_3px_rgba(0,0,0,0.55)] sm:text-lg">
             Conecta tus rutas y deja que ICIBICI lleve la cuenta de la mantención.
           </p>
         </EditorialFade>
