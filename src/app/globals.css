@@ -68,3 +68,51 @@
     outline-offset: 2px;
   }
 }
+
+/* Subtle ambient motion for the "4 pasos" illustration */
+.ici-drift-a,
+.ici-drift-b,
+.ici-float,
+.ici-float-badge,
+.ici-float-qr,
+.ici-bike,
+.ici-spin {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes ici-drift-x {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(10px); }
+}
+@keyframes ici-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+@keyframes ici-bike-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2.5px); }
+}
+@keyframes ici-spin {
+  to { transform: rotate(360deg); }
+}
+
+.ici-drift-a { animation: ici-drift-x 7s ease-in-out infinite; }
+.ici-drift-b { animation: ici-drift-x 9s ease-in-out infinite reverse; }
+.ici-float { animation: ici-bob 6s ease-in-out infinite; }
+.ici-float-badge { animation: ici-bob 5s ease-in-out infinite; animation-delay: -1.5s; }
+.ici-float-qr { animation: ici-bob 5.5s ease-in-out infinite; animation-delay: -3s; }
+.ici-bike { animation: ici-bike-bob 1.6s ease-in-out infinite; }
+.ici-spin { animation: ici-spin 3.2s linear infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ici-drift-a,
+  .ici-drift-b,
+  .ici-float,
+  .ici-float-badge,
+  .ici-float-qr,
+  .ici-bike,
+  .ici-spin {
+    animation: none;
+  }
+}

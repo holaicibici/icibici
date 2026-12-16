@@ -59,6 +59,7 @@ function CyclingWorkshopIllustration() {
       className="mx-auto h-auto w-full max-w-[430px]"
     >
       {/* Decorative architectural bricks / floating bars */}
+      <g className="ici-drift-a">
       <rect
         x="266"
         y="86"
@@ -86,6 +87,8 @@ function CyclingWorkshopIllustration() {
         stroke="#ADE8F4"
         strokeWidth="1.5"
       />
+      </g>
+      <g className="ici-drift-b">
       <rect
         x="34"
         y="314"
@@ -105,7 +108,10 @@ function CyclingWorkshopIllustration() {
         strokeWidth="1.5"
       />
 
+      </g>
+
       {/* Soft organic circles (botanical accent) */}
+      <g className="ici-float">
       <circle cx="52" cy="146" r="28" fill="#CAF0F8" />
       <circle cx="88" cy="112" r="20" fill="#ADE8F4" />
       <circle cx="62" cy="186" r="18" fill="#90E0EF" fillOpacity="0.6" />
@@ -115,6 +121,8 @@ function CyclingWorkshopIllustration() {
         strokeWidth="1.5"
         strokeOpacity="0.4"
       />
+
+      </g>
 
       {/* Upper workshop window frame */}
       <rect
@@ -185,6 +193,7 @@ function CyclingWorkshopIllustration() {
       <line x1="224" y1="238" x2="374" y2="238" stroke="#ADE8F4" strokeWidth="1.5" />
 
       {/* Floating confirmed check badge inside upper window */}
+      <g className="ici-float-badge">
       <rect
         x="114"
         y="112"
@@ -204,10 +213,13 @@ function CyclingWorkshopIllustration() {
       <rect x="157" y="128" width="52" height="5" rx="2.5" fill="#FFFFFF" />
       <rect x="157" y="139" width="36" height="4" rx="2" fill="#90E0EF" />
 
+      </g>
+
       {/* Stylized modern bicycle in foreground */}
       {/* Ground shadow */}
       <ellipse cx="222" cy="390" rx="146" ry="12" fill="#CAF0F8" fillOpacity="0.8" />
 
+      <g className="ici-bike">
       {/* Rear wheel */}
       <circle
         cx="132"
@@ -218,7 +230,10 @@ function CyclingWorkshopIllustration() {
         stroke="#023E8A"
         strokeWidth="6"
       />
-      <circle cx="132" cy="334" r="36" stroke="#90E0EF" strokeWidth="2" strokeDasharray="5 5" />
+      <g className="ici-spin">
+        <circle cx="132" cy="334" r="36" stroke="#90E0EF" strokeWidth="2" strokeDasharray="5 5" />
+        <path d="M132 298 L132 370 M96 334 L168 334" stroke="#90E0EF" strokeWidth="2" />
+      </g>
       <circle cx="132" cy="334" r="9" fill="#0077B6" />
 
       {/* Front wheel */}
@@ -231,7 +246,10 @@ function CyclingWorkshopIllustration() {
         stroke="#023E8A"
         strokeWidth="6"
       />
-      <circle cx="316" cy="334" r="36" stroke="#90E0EF" strokeWidth="2" strokeDasharray="5 5" />
+      <g className="ici-spin">
+        <circle cx="316" cy="334" r="36" stroke="#90E0EF" strokeWidth="2" strokeDasharray="5 5" />
+        <path d="M316 298 L316 370 M280 334 L352 334" stroke="#90E0EF" strokeWidth="2" />
+      </g>
       <circle cx="316" cy="334" r="9" fill="#0077B6" />
 
       {/* Bicycle frame */}
@@ -272,7 +290,10 @@ function CyclingWorkshopIllustration() {
       {/* Crankset */}
       <circle cx="208" cy="334" r="14" fill="#00B4D8" stroke="#023E8A" strokeWidth="4" />
 
+      </g>
+
       {/* Floating QR code card (top right of bike) */}
+      <g className="ici-float-qr">
       <rect
         x="306"
         y="196"
@@ -290,6 +311,7 @@ function CyclingWorkshopIllustration() {
       <rect x="343" y="233" width="6" height="6" rx="1" fill="#FFFFFF" />
       <rect x="352" y="242" width="6" height="6" rx="1" fill="#90E0EF" />
       <rect x="343" y="242" width="6" height="6" rx="1" fill="#00B4D8" />
+      </g>
     </svg>
   );
 }
