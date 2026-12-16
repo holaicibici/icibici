@@ -69,7 +69,7 @@ export function HeroSection() {
           inView={false}
           stagger={0.08}
           lines={["Agendar tu bici", "nunca fue tan ICI"]}
-          className="max-w-4xl text-balance text-5xl font-extrabold leading-[1.06] tracking-tight text-white [text-shadow:0_2px_24px_rgba(0,0,0,0.65),0_1px_4px_rgba(0,0,0,0.45)] sm:text-6xl lg:text-7xl lg:leading-[1.04] xl:text-[4.75rem]"
+          className="max-w-4xl text-balance text-5xl font-extrabold leading-[1.06] tracking-tight text-[#48CAE4] [text-shadow:0_2px_24px_rgba(0,0,0,0.65),0_1px_4px_rgba(0,0,0,0.45)] sm:text-6xl lg:text-7xl lg:leading-[1.04] xl:text-[4.75rem]"
         />
 
         <EditorialFade inView={false} delay={0.18} yOffset={14}>
