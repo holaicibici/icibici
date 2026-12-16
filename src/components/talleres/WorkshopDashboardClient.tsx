@@ -46,8 +46,14 @@ import {
   toggleBlockedDateAction,
   toggleScheduleSlotAction,
   updateWorkshopAgendaSettingsAction,
+  updateWorkshopOpeningHoursAction,
   workshopBookingStatusAction,
 } from "@/app/talleres/actions";
+import {
+  ORDERED_DAYS,
+  type DayKey,
+  type WeeklyOpeningHours,
+} from "@/lib/opening-hours";
 
 export interface WorkshopDashboardProps {
   workshop: {
@@ -64,6 +70,7 @@ export interface WorkshopDashboardProps {
     min_advance_hours: number;
     max_daily_bikes: number;
     commission_rate_pct: number;
+    opening_hours: WeeklyOpeningHours;
     mp_connected: boolean;
     mp_account_id: string | null;
     mp_connected_at: string | null;
@@ -210,6 +217,8 @@ export function WorkshopDashboardClient({
   );
   const [blockDateInput, setBlockDateInput] = React.useState("");
   const [blockReasonInput, setBlockReasonInput] = React.useState("");
+  const [openingHoursDraft, setOpeningHoursDraft] =
+    React.useState<WeeklyOpeningHours>(() => workshop.opening_hours);
 
   // T3 Service edits
   const [serviceDrafts, setServiceDrafts] = React.useState<
@@ -349,6 +358,43 @@ export function WorkshopDashboardClient({
       });
       setFeedback(res);
       if (res.success) router.refresh();
+    });
+  }
+
+  function handleSaveOpeningHours(e: React.FormEvent) {
+    e.preventDefault();
+    setFeedback({});
+    startTransition(async () => {
+      const res = await updateWorkshopOpeningHoursAction({
+        workshopId: workshop.id,
+        openingHours: openingHoursDraft,
+      });
+      setFeedback(res);
+      if (res.success) router.refresh();
+    });
+  }
+
+  function handleToggleOpeningDay(dayKey: DayKey) {
+    setOpeningHoursDraft((prev) => ({
+      ...prev,
+      [dayKey]: prev[dayKey] ? null : { open: "09:30", close: "19:00" },
+    }));
+  }
+
+  function handleChangeOpeningTime(
+    dayKey: DayKey,
+    field: "open" | "close",
+    value: string
+  ) {
+    setOpeningHoursDraft((prev) => {
+      const current = prev[dayKey] ?? { open: "09:30", close: "19:00" };
+      return {
+        ...prev,
+        [dayKey]: {
+          ...current,
+          [field]: value,
+        },
+      };
     });
   }
 
@@ -912,6 +958,112 @@ export function WorkshopDashboardClient({
               <Button type="submit" size="md" disabled={isPending}>
                 Guardar capacidad
               </Button>
+            </div>
+          </form>
+
+          <form
+            onSubmit={handleSaveOpeningHours}
+            className="rounded-3xl border border-[#ADE8F4] bg-white p-6 shadow-[0_10px_30px_rgba(2,62,138,0.05)] sm:p-8 space-y-5"
+          >
+            <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="text-xl font-bold text-[#023E8A]">
+                  Horario de atención al público
+                </h2>
+                <p className="text-sm text-[#4A5872]">
+                  Se muestra en los resultados de búsqueda y en la ficha pública de tu taller para indicar si está abierto ahora.
+                </p>
+              </div>
+              <Button
+                type="submit"
+                size="md"
+                disabled={isPending}
+                className="shrink-0 self-start sm:self-auto"
+              >
+                Guardar horario de atención
+              </Button>
+            </div>
+
+            <div className="divide-y divide-[#E6EFF6] rounded-2xl border border-[#E6EFF6] bg-[#F7FBFE]">
+              {ORDERED_DAYS.map((day) => {
+                const slot = openingHoursDraft[day.key];
+                const isOpenDay = Boolean(slot);
+                return (
+                  <div
+                    key={day.key}
+                    className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="flex items-center justify-between gap-3 sm:w-56">
+                      <span className="text-sm font-bold text-[#023E8A]">
+                        {day.label}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleOpeningDay(day.key)}
+                        aria-pressed={isOpenDay}
+                        className={cn(
+                          "cursor-pointer rounded-full border px-3 py-1 text-xs font-bold transition-colors",
+                          isOpenDay
+                            ? "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                            : "border-[#ADE8F4] bg-white text-[#4A5872] hover:bg-[#CAF0F8]/50"
+                        )}
+                      >
+                        {isOpenDay ? "Abierto" : "Cerrado"}
+                      </button>
+                    </div>
+
+                    {isOpenDay && slot ? (
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                        <label
+                          htmlFor={`opening-${day.key}-open`}
+                          className="font-semibold text-[#4A5872]"
+                        >
+                          Abre
+                        </label>
+                        <input
+                          id={`opening-${day.key}-open`}
+                          type="time"
+                          required
+                          value={slot.open}
+                          onChange={(e) =>
+                            handleChangeOpeningTime(
+                              day.key,
+                              "open",
+                              e.target.value
+                            )
+                          }
+                          className="h-9 rounded-xl border border-[#ADE8F4] bg-white px-2.5 text-sm font-medium text-[#0B132B]"
+                        />
+                        <span className="font-semibold text-[#4A5872]">a</span>
+                        <label
+                          htmlFor={`opening-${day.key}-close`}
+                          className="font-semibold text-[#4A5872]"
+                        >
+                          Cierra
+                        </label>
+                        <input
+                          id={`opening-${day.key}-close`}
+                          type="time"
+                          required
+                          value={slot.close}
+                          onChange={(e) =>
+                            handleChangeOpeningTime(
+                              day.key,
+                              "close",
+                              e.target.value
+                            )
+                          }
+                          className="h-9 rounded-xl border border-[#ADE8F4] bg-white px-2.5 text-sm font-medium text-[#0B132B]"
+                        />
+                      </div>
+                    ) : (
+                      <p className="text-xs font-medium text-[#4A5872]">
+                        Cerrado todo el día
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </form>
 

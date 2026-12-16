@@ -8,6 +8,7 @@ import { WorkshopDashboardClient } from "@/components/talleres/WorkshopDashboard
 import { SuspendedAccountBanner } from "@/components/auth/SuspendedAccountBanner";
 import { buttonVariants } from "@/components/ui/button";
 import { isMercadoPagoOAuthConfigured } from "@/lib/payments/mercadopago";
+import { normalizeOpeningHours } from "@/lib/opening-hours";
 import { hasAdminClientEnv } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
@@ -45,7 +46,7 @@ async function TalleresContent({ searchParams }: TalleresPageProps) {
   const { data: workshop } = await supabase
     .from("workshops")
     .select(
-      "id, slug, name, commune_slug, address, phone, status, rejection_reason, rating_avg, review_count, min_advance_hours, max_daily_bikes, commission_rate_pct, mp_connected, mp_account_id, mp_connected_at, mp_live_mode"
+      "id, slug, name, commune_slug, address, phone, status, rejection_reason, rating_avg, review_count, min_advance_hours, max_daily_bikes, commission_rate_pct, opening_hours, mp_connected, mp_account_id, mp_connected_at, mp_live_mode"
     )
     .eq("owner_id", user.id)
     .maybeSingle();
@@ -118,6 +119,7 @@ async function TalleresContent({ searchParams }: TalleresPageProps) {
         ...workshop,
         rating_avg: Number(workshop.rating_avg),
         commission_rate_pct: Number(workshop.commission_rate_pct ?? 12),
+        opening_hours: normalizeOpeningHours(workshop.opening_hours),
       }}
       bookings={bookingRows ?? []}
       services={serviceRows ?? []}

@@ -1,30 +1,24 @@
 import { Suspense } from "react";
 import { io } from "next/cache";
-import Image from "next/image";
 import Link from "next/link";
-import {
-  ArrowLeft,
-  Calendar,
-  CheckCircle2,
-  Clock,
-  Info,
-  MapPin,
-  Star,
-} from "lucide-react";
+import { ArrowLeft, Info } from "lucide-react";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { SearchFilterBar } from "@/components/buscar/SearchFilterBar";
+import {
+  WorkshopSearchResults,
+  type WorkshopSearchCardItem,
+} from "@/components/buscar/WorkshopSearchResults";
 import { buttonVariants } from "@/components/ui/button";
 import {
   BIKE_TYPES,
   COMMUNES,
   SERVICES,
-  formatClp,
   normalizeLocationText,
   resolveCommuneSlug,
 } from "@/lib/catalog";
 import { findBestLocationMatch } from "@/lib/locations";
-import { formatBookingDate, formatBookingTime } from "@/lib/bookings";
+import { normalizeOpeningHours } from "@/lib/opening-hours";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 
@@ -38,28 +32,9 @@ interface BuscarPageProps {
     transmision?: string;
     orden?: string;
     bici?: string;
+    taller?: string;
+    tab?: string;
   }>;
-}
-
-interface WorkshopWithService {
-  id: number;
-  slug: string;
-  name: string;
-  commune_slug: string;
-  address: string;
-  photo_path: string | null;
-  supported_bike_types: string[];
-  supported_brakes: string[];
-  supported_drivetrains: string[];
-  authorized_brands: string[];
-  rating_avg: number;
-  review_count: number;
-  isFeatured: boolean;
-  priceClp: number;
-  estimatedDelivery: string;
-  includesDescription: string;
-  nextSlotDate: string | null;
-  nextSlotTime: string | null;
 }
 
 async function BuscarResults({ searchParams }: BuscarPageProps) {
@@ -133,10 +108,14 @@ async function BuscarResults({ searchParams }: BuscarPageProps) {
       name,
       commune_slug,
       address,
+      description,
       photo_path,
+      opening_hours,
       supported_bike_types,
       supported_brakes,
       supported_drivetrains,
+      all_brands,
+      supported_brands,
       authorized_brands,
       rating_avg,
       review_count,
@@ -169,8 +148,8 @@ async function BuscarResults({ searchParams }: BuscarPageProps) {
 
   const { data: workshopRows } = await query;
 
-  const baseWorkshopsAll: WorkshopWithService[] = (workshopRows ?? [])
-    .map((row): WorkshopWithService | null => {
+  const baseWorkshopsAll: WorkshopSearchCardItem[] = (workshopRows ?? [])
+    .map((row): WorkshopSearchCardItem | null => {
       const servicesArr = Array.isArray(row.workshop_services)
         ? row.workshop_services
         : [];
@@ -182,10 +161,14 @@ async function BuscarResults({ searchParams }: BuscarPageProps) {
         name: row.name,
         commune_slug: row.commune_slug,
         address: row.address,
+        description: row.description,
         photo_path: row.photo_path,
+        openingHours: normalizeOpeningHours(row.opening_hours),
         supported_bike_types: row.supported_bike_types,
         supported_brakes: row.supported_brakes,
         supported_drivetrains: row.supported_drivetrains,
+        allBrands: Boolean(row.all_brands),
+        supportedBrands: row.supported_brands ?? [],
         authorized_brands: row.authorized_brands,
         rating_avg: Number(row.rating_avg),
         review_count: row.review_count,
@@ -197,7 +180,7 @@ async function BuscarResults({ searchParams }: BuscarPageProps) {
         nextSlotTime: null,
       };
     })
-    .filter((w): w is WorkshopWithService => w !== null);
+    .filter((w): w is WorkshopSearchCardItem => w !== null);
 
   const normalizedUbicacion = freeTextFilter
     ? normalizeLocationText(freeTextFilter)
@@ -340,125 +323,20 @@ async function BuscarResults({ searchParams }: BuscarPageProps) {
           </Link>
         </div>
       ) : (
-        <div className="space-y-4">
-          <p className="text-xs font-semibold text-[#4A5872]">
-            {enrichedWorkshops.length}{" "}
-            {enrichedWorkshops.length === 1
-              ? "taller compatible encontrado"
-              : "talleres compatibles encontrados"}
-          </p>
-
-          {enrichedWorkshops.map((workshop) => {
-            const reserveParams = new URLSearchParams();
-            reserveParams.set("servicio", selectedService.slug);
-            if (tipoSlug) reserveParams.set("tipo", tipoSlug);
-            if (frenos) reserveParams.set("frenos", frenos);
-            if (transmision) reserveParams.set("transmision", transmision);
-            if (bikeIdParam) reserveParams.set("bici", bikeIdParam);
-
-            const communeLabel =
-              COMMUNES.find((c) => c.slug === workshop.commune_slug)?.label ??
-              workshop.commune_slug;
-
-            return (
-              <article
-                key={workshop.id}
-                className="flex flex-col justify-between gap-6 overflow-hidden rounded-3xl border border-[#ADE8F4] bg-white p-5 shadow-[0_8px_24px_rgba(2,62,138,0.05)] sm:p-6 lg:flex-row lg:items-center"
-              >
-                <div className="flex flex-1 flex-col gap-5 sm:flex-row sm:items-start">
-                  <div className="relative h-44 w-full shrink-0 overflow-hidden rounded-2xl bg-[#CAF0F8] sm:h-36 sm:w-44">
-                    <Image
-                      src={workshop.photo_path || "/images/eval-puntualidad.jpg"}
-                      alt={workshop.name}
-                      fill
-                      sizes="(max-width: 640px) 100vw, 176px"
-                      className="object-cover"
-                    />
-                  </div>
-
-                  <div className="min-w-0 flex-1 space-y-2.5">
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <h2 className="text-xl font-bold text-[#023E8A]">
-                        {workshop.name}
-                      </h2>
-                      {workshop.isFeatured && (
-                        <span className="inline-flex items-center rounded-full bg-[#023E8A] px-2.5 py-0.5 text-[11px] font-bold text-white">
-                          Destacado
-                        </span>
-                      )}
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#CAF0F8] px-2.5 py-0.5 text-xs font-bold text-[#023E8A]">
-                        <Star
-                          className="h-3.5 w-3.5 fill-[#0077B6] text-[#0077B6]"
-                          aria-hidden="true"
-                        />
-                        {workshop.rating_avg.toFixed(1)} ({workshop.review_count})
-                      </span>
-                    </div>
-
-                    <p className="flex items-center gap-1.5 text-sm text-[#4A5872]">
-                      <MapPin
-                        className="h-4 w-4 shrink-0 text-[#0077B6]"
-                        aria-hidden="true"
-                      />
-                      <span>
-                        {workshop.address} · {communeLabel}
-                      </span>
-                    </p>
-
-                    {workshop.includesDescription && (
-                      <p className="text-sm leading-relaxed text-[#0B132B]">
-                        {workshop.includesDescription}
-                      </p>
-                    )}
-
-                    <div className="flex flex-wrap gap-2 pt-1 text-xs">
-                      <span className="inline-flex items-center gap-1 rounded-full border border-[#ADE8F4] bg-[#F7FBFE] px-3 py-1 font-medium text-[#023E8A]">
-                        <Clock className="h-3.5 w-3.5 text-[#0077B6]" aria-hidden="true" />
-                        Entrega estimada: {workshop.estimatedDelivery}
-                      </span>
-                      <span className="inline-flex items-center gap-1 rounded-full border border-[#ADE8F4] bg-[#F7FBFE] px-3 py-1 font-medium text-[#023E8A]">
-                        <Calendar className="h-3.5 w-3.5 text-[#0077B6]" aria-hidden="true" />
-                        {workshop.nextSlotDate && workshop.nextSlotTime
-                          ? `Próxima hora: ${formatBookingDate(workshop.nextSlotDate)} ${formatBookingTime(workshop.nextSlotTime)}`
-                          : "Sin horas próximas"}
-                      </span>
-                      {workshop.authorized_brands.length > 0 && (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-[#ADE8F4] bg-white px-3 py-1 font-medium text-[#023E8A]">
-                          <CheckCircle2
-                            className="h-3.5 w-3.5 text-[#0077B6]"
-                            aria-hidden="true"
-                          />
-                          Autorizado: {workshop.authorized_brands.join(", ")}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex flex-row items-center justify-between gap-4 border-t border-[#E6EFF6] pt-4 lg:w-52 lg:shrink-0 lg:flex-col lg:items-end lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
-                  <div className="lg:text-right">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-[#4A5872]">
-                      Precio fijo IVA incl.
-                    </p>
-                    <p className="font-[family-name:var(--font-display)] text-2xl font-extrabold text-[#023E8A]">
-                      {formatClp(workshop.priceClp)}
-                    </p>
-                  </div>
-
-                  <Link
-                    href={`/reservar/${workshop.slug}?${reserveParams.toString()}`}
-                    className={cn(
-                      buttonVariants({ variant: "primary", size: "md" }),
-                      "px-6"
-                    )}
-                  >
-                    Reservar hora
-                  </Link>
-                </div>
-              </article>
-            );
-          })}
-        </div>
+        <WorkshopSearchResults
+          key={`${selectedService.slug}-${comunaSlug}-${tipoSlug}-${params.taller ?? ""}-${params.tab ?? ""}`}
+          workshops={enrichedWorkshops}
+          selectedServiceSlug={selectedService.slug}
+          selectedServiceLabel={selectedService.label}
+          filterParams={{
+            tipo: tipoSlug || undefined,
+            frenos: frenos || undefined,
+            transmision: transmision || undefined,
+            bici: bikeIdParam || undefined,
+          }}
+          initialOpenSlug={params.taller}
+          initialTab={params.tab}
+        />
       )}
     </>
   );

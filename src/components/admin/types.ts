@@ -107,7 +107,7 @@ export interface AdminCouponItem {
 
 export interface AdminReviewItem {
   id: number;
-  booking_id: number;
+  booking_id: number | null;
   workshop_id: number;
   workshop_name: string;
   reviewer_name: string;

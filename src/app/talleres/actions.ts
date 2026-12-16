@@ -9,6 +9,12 @@ import {
   notifyPickupReviewInvite,
 } from "@/lib/notifications/dispatch";
 import { refundBookingPaymentIfNeeded } from "@/lib/payments/mercadopago";
+import type { Json } from "@/types/database";
+import {
+  ORDERED_DAYS,
+  isValidTimeHHMM,
+  type WeeklyOpeningHours,
+} from "@/lib/opening-hours";
 
 export async function workshopBookingStatusAction(input: {
   bookingId: number;
@@ -227,6 +233,66 @@ export async function updateWorkshopAgendaSettingsAction(input: {
   revalidatePath("/talleres");
   revalidatePath("/buscar");
   return { success: "Capacidad diaria y anticipación mínima actualizadas." };
+}
+
+export async function updateWorkshopOpeningHoursAction(input: {
+  workshopId: number;
+  openingHours: WeeklyOpeningHours;
+}): Promise<{ error?: string; success?: string }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Tu sesión expiró." };
+
+  const { data: ws } = await supabase
+    .from("workshops")
+    .select("id")
+    .eq("id", input.workshopId)
+    .eq("owner_id", user.id)
+    .maybeSingle();
+
+  if (!ws) return { error: "No tienes permisos sobre este taller." };
+
+  const sanitized = {} as WeeklyOpeningHours;
+  for (const day of ORDERED_DAYS) {
+    const slot = input.openingHours?.[day.key] ?? null;
+    if (slot === null) {
+      sanitized[day.key] = null;
+      continue;
+    }
+    if (
+      !slot ||
+      typeof slot.open !== "string" ||
+      typeof slot.close !== "string" ||
+      !isValidTimeHHMM(slot.open) ||
+      !isValidTimeHHMM(slot.close)
+    ) {
+      return {
+        error: `Ingresa horas válidas para ${day.label} (formato HH:MM).`,
+      };
+    }
+    if (slot.open >= slot.close) {
+      return {
+        error: `En ${day.label}, la hora de cierre debe ser posterior a la de apertura.`,
+      };
+    }
+    sanitized[day.key] = { open: slot.open, close: slot.close };
+  }
+
+  const { error } = await supabase
+    .from("workshops")
+    .update({ opening_hours: sanitized as unknown as NonNullable<Json> })
+    .eq("id", input.workshopId)
+    .eq("owner_id", user.id);
+
+  if (error) {
+    return { error: "No pudimos guardar el horario de atención." };
+  }
+
+  revalidatePath("/talleres");
+  revalidatePath("/buscar");
+  return { success: "Horario de atención actualizado." };
 }
 
 export async function toggleScheduleSlotAction(input: {

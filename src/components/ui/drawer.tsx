@@ -45,7 +45,7 @@ function DrawerOverlay({
     <DrawerPrimitive.Backdrop
       data-slot="drawer-overlay"
       className={cn(
-        "fixed inset-0 z-50 bg-[#0B132B]/45 backdrop-blur-[2px] transition-opacity duration-300 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0",
+        "fixed inset-0 z-50 bg-[#0B132B]/45 backdrop-blur-[2px] transition-opacity duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none data-[ending-style]:opacity-0 data-[starting-style]:opacity-0",
         className
       )}
       {...props}
@@ -75,10 +75,10 @@ function DrawerContent({
         <DrawerPrimitive.Popup
           data-slot="drawer-content"
           className={cn(
-            "relative flex flex-col bg-white text-[#0B132B] shadow-[0_24px_70px_rgba(2,62,138,0.22)] outline-none transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]",
+            "relative flex flex-col bg-white text-[#0B132B] shadow-[0_24px_70px_rgba(2,62,138,0.22)] outline-none transition-[transform,opacity] duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform motion-reduce:transition-none",
             direction === "right"
-              ? "h-dvh w-full max-w-[460px] border-l border-[#ADE8F4] data-[ending-style]:translate-x-full data-[starting-style]:translate-x-full"
-              : "max-h-[92dvh] w-full max-w-xl rounded-t-3xl border-t border-[#ADE8F4] data-[ending-style]:translate-y-full data-[starting-style]:translate-y-full",
+              ? "h-dvh w-full max-w-[460px] border-l border-[#ADE8F4] data-[ending-style]:translate-x-full data-[ending-style]:opacity-0 data-[starting-style]:translate-x-full data-[starting-style]:opacity-0"
+              : "max-h-[92dvh] w-full max-w-xl rounded-t-3xl border-t border-[#ADE8F4] data-[ending-style]:translate-y-full data-[ending-style]:opacity-0 data-[starting-style]:translate-y-full data-[starting-style]:opacity-0",
             className
           )}
           {...props}
