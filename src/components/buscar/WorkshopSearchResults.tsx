@@ -6,8 +6,11 @@ import Link from "next/link";
 import {
   Calendar,
   CheckCircle2,
+  ChevronRight,
   Clock,
+  Gift,
   MapPin,
+  MessageSquareText,
   Star,
 } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
@@ -16,6 +19,7 @@ import {
   type WorkshopDrawerTab,
 } from "@/components/buscar/WorkshopDetailDrawer";
 import { COMMUNES, formatClp } from "@/lib/catalog";
+import { buildWelcomeRegisterHref } from "@/lib/coupons";
 import { formatBookingDate, formatBookingTime } from "@/lib/bookings";
 import {
   getWorkshopOpenStatus,
@@ -60,6 +64,7 @@ interface WorkshopSearchResultsProps {
   };
   initialOpenSlug?: string;
   initialTab?: string;
+  isAuthenticated: boolean;
 }
 
 function normalizeTab(tab?: string): WorkshopDrawerTab {
@@ -76,6 +81,7 @@ export function WorkshopSearchResults({
   filterParams,
   initialOpenSlug,
   initialTab,
+  isAuthenticated,
 }: WorkshopSearchResultsProps) {
   const matchedInitialSlug =
     initialOpenSlug && workshops.some((w) => w.slug === initialOpenSlug)
@@ -232,13 +238,11 @@ export function WorkshopSearchResults({
                     </p>
                   )}
 
-                  <div className="flex flex-wrap gap-2 pt-1 text-xs">
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 pt-1 text-xs text-[#4A5872]">
                     <span
                       className={cn(
-                        "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-semibold",
-                        openStatus.isOpen
-                          ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                          : "border-[#E6EFF6] bg-[#F7FBFE] text-[#4A5872]"
+                        "inline-flex items-center gap-1.5 font-semibold",
+                        openStatus.isOpen ? "text-emerald-700" : "text-[#4A5872]"
                       )}
                     >
                       <span
@@ -251,15 +255,23 @@ export function WorkshopSearchResults({
                       {openStatus.shortLabel}
                     </span>
 
-                    <span className="inline-flex items-center gap-1 rounded-full border border-[#ADE8F4] bg-[#F7FBFE] px-3 py-1 font-medium text-[#023E8A]">
+                    <span aria-hidden="true" className="text-[#ADE8F4]">
+                      ·
+                    </span>
+
+                    <span className="inline-flex items-center gap-1 font-medium text-[#0B132B]">
                       <Clock
                         className="h-3.5 w-3.5 text-[#0077B6]"
                         aria-hidden="true"
                       />
-                      Entrega estimada: {workshop.estimatedDelivery}
+                      Entrega: {workshop.estimatedDelivery}
                     </span>
 
-                    <span className="inline-flex items-center gap-1 rounded-full border border-[#ADE8F4] bg-[#F7FBFE] px-3 py-1 font-medium text-[#023E8A]">
+                    <span aria-hidden="true" className="text-[#ADE8F4]">
+                      ·
+                    </span>
+
+                    <span className="inline-flex items-center gap-1 font-medium text-[#0B132B]">
                       <Calendar
                         className="h-3.5 w-3.5 text-[#0077B6]"
                         aria-hidden="true"
@@ -270,19 +282,42 @@ export function WorkshopSearchResults({
                     </span>
 
                     {workshop.authorized_brands.length > 0 && (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-[#ADE8F4] bg-white px-3 py-1 font-medium text-[#023E8A]">
-                        <CheckCircle2
-                          className="h-3.5 w-3.5 text-[#0077B6]"
-                          aria-hidden="true"
-                        />
-                        Autorizado: {workshop.authorized_brands.join(", ")}
-                      </span>
+                      <>
+                        <span aria-hidden="true" className="text-[#ADE8F4]">
+                          ·
+                        </span>
+                        <span className="inline-flex items-center gap-1 font-medium text-[#0B132B]">
+                          <CheckCircle2
+                            className="h-3.5 w-3.5 text-[#0077B6]"
+                            aria-hidden="true"
+                          />
+                          Autorizado: {workshop.authorized_brands.join(", ")}
+                        </span>
+                      </>
                     )}
+                  </div>
+
+                  <div className="pt-2">
+                    <button
+                      type="button"
+                      onClick={() => openWorkshop(workshop.slug, "resumen")}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#0077B6]/35 bg-white px-4 py-2 text-xs font-bold text-[#023E8A] shadow-[0_2px_8px_rgba(2,62,138,0.06)] transition-colors hover:border-[#0077B6] hover:bg-[#F7FBFE]"
+                    >
+                      <MessageSquareText
+                        className="h-3.5 w-3.5 shrink-0 text-[#0077B6]"
+                        aria-hidden="true"
+                      />
+                      <span>Ver taller y opiniones</span>
+                      <ChevronRight
+                        className="h-3.5 w-3.5 shrink-0 text-[#0077B6]"
+                        aria-hidden="true"
+                      />
+                    </button>
                   </div>
                 </div>
               </div>
 
-              <div className="flex flex-col gap-3 border-t border-[#E6EFF6] pt-4 sm:flex-row sm:items-center sm:justify-between lg:w-56 lg:shrink-0 lg:flex-col lg:items-end lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
+              <div className="flex flex-col gap-3 border-t border-[#E6EFF6] pt-4 sm:flex-row sm:items-center sm:justify-between lg:w-60 lg:shrink-0 lg:flex-col lg:items-end lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
                 <div className="lg:text-right">
                   <p className="text-xs font-semibold uppercase tracking-wide text-[#4A5872]">
                     Precio fijo IVA incl.
@@ -302,16 +337,18 @@ export function WorkshopSearchResults({
                   >
                     Reservar hora
                   </Link>
-                  <button
-                    type="button"
-                    onClick={() => openWorkshop(workshop.slug, "resumen")}
-                    className={cn(
-                      buttonVariants({ variant: "outline", size: "sm" }),
-                      "cursor-pointer px-4"
-                    )}
-                  >
-                    Ver taller y opiniones
-                  </button>
+                  {!isAuthenticated && (
+                    <Link
+                      href={buildWelcomeRegisterHref(workshop.slug, reserveParams)}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#00B4D8]/55 bg-[#CAF0F8]/55 px-3.5 py-2 text-center text-xs font-bold text-[#023E8A] transition-colors hover:border-[#0077B6] hover:bg-[#CAF0F8]"
+                    >
+                      <Gift
+                        className="h-3.5 w-3.5 shrink-0 text-[#0077B6]"
+                        aria-hidden="true"
+                      />
+                      <span>Inscríbete y obtén 10% dcto</span>
+                    </Link>
+                  )}
                 </div>
               </div>
             </article>
@@ -328,6 +365,7 @@ export function WorkshopSearchResults({
         selectedServiceSlug={selectedServiceSlug}
         selectedServiceLabel={selectedServiceLabel}
         filterParams={filterParams}
+        isAuthenticated={isAuthenticated}
       />
     </>
   );

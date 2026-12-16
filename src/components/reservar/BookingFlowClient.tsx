@@ -91,6 +91,8 @@ interface BookingFlowClientProps {
   initialFrenos: string;
   initialTransmision: string;
   loginNextUrl: string;
+  initialCoupon?: CouponValidationResult | null;
+  initialCouponNotice?: string;
   mercadoPagoEnabled?: boolean;
 }
 
@@ -113,6 +115,8 @@ export function BookingFlowClient({
   initialFrenos,
   initialTransmision,
   loginNextUrl,
+  initialCoupon = null,
+  initialCouponNotice,
   mercadoPagoEnabled = false,
 }: BookingFlowClientProps) {
   const openSlots = React.useMemo(
@@ -209,13 +213,21 @@ export function BookingFlowClient({
 
   const [state, setState] = React.useState<BookingActionState>({});
   const [isPending, startTransition] = React.useTransition();
-  const [couponInput, setCouponInput] = React.useState("");
+  const [couponInput, setCouponInput] = React.useState(
+    initialCoupon?.code ?? ""
+  );
   const [appliedCoupon, setAppliedCoupon] =
-    React.useState<CouponValidationResult | null>(null);
+    React.useState<CouponValidationResult | null>(initialCoupon);
   const [couponFeedback, setCouponFeedback] = React.useState<{
     error?: string;
     success?: string;
-  }>({});
+  }>(() =>
+    initialCoupon
+      ? { success: "Cupón de bienvenida aplicado automáticamente." }
+      : initialCouponNotice
+        ? { error: initialCouponNotice }
+        : {}
+  );
   const [isValidatingCoupon, startCouponTransition] = React.useTransition();
 
   const displayedPriceClp = appliedCoupon

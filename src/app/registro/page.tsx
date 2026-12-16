@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { AlertCircle, Check, Loader2, Mail, User } from "lucide-react";
+import { AlertCircle, Check, Gift, Loader2, Mail, User } from "lucide-react";
 import { AuthShell, type AuthSidePanel } from "@/components/auth/AuthShell";
 import { ChilePhoneInput } from "@/components/auth/ChilePhoneInput";
 import { PasswordInput } from "@/components/auth/PasswordInput";
@@ -14,6 +14,10 @@ import {
   sanitizeChileanMobileDigits,
   suggestEmailCorrection,
 } from "@/lib/auth/validation";
+import {
+  WELCOME_COUPON_CODE,
+  WELCOME_COUPON_PERCENT,
+} from "@/lib/coupons";
 import { cn } from "@/lib/utils";
 import { signUpAction, type RegisterActionState } from "./actions";
 
@@ -114,6 +118,18 @@ function RegistroForm() {
     ? `/ingresar?next=${encodeURIComponent(nextPath)}`
     : "/ingresar";
 
+  let hasWelcomeCoupon = false;
+  if (nextPath && nextPath.startsWith("/")) {
+    try {
+      const parsedNext = new URL(nextPath, "http://localhost");
+      hasWelcomeCoupon =
+        parsedNext.searchParams.get("cupon")?.toUpperCase() ===
+        WELCOME_COUPON_CODE;
+    } catch {
+      hasWelcomeCoupon = false;
+    }
+  }
+
   return (
     <div>
       <div className="space-y-2">
@@ -125,6 +141,25 @@ function RegistroForm() {
           historial de mantenciones.
         </p>
       </div>
+
+      {hasWelcomeCoupon && (
+        <div className="mt-5 flex items-start gap-3 rounded-2xl border border-[#00B4D8]/60 bg-[#CAF0F8]/45 p-3.5 text-xs text-[#023E8A] sm:text-sm">
+          <Gift
+            className="mt-0.5 h-4 w-4 shrink-0 text-[#0077B6]"
+            aria-hidden="true"
+          />
+          <div className="space-y-0.5">
+            <p className="font-bold">
+              {WELCOME_COUPON_PERCENT}% de descuento reservado para tu primera mantención
+            </p>
+            <p className="text-[#4A5872]">
+              Al terminar tu registro volverás al taller elegido con el cupón{" "}
+              <strong className="text-[#023E8A]">{WELCOME_COUPON_CODE}</strong>{" "}
+              aplicado automáticamente.
+            </p>
+          </div>
+        </div>
+      )}
 
       {state.error && (
         <div

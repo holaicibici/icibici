@@ -336,6 +336,7 @@ async function BuscarResults({ searchParams }: BuscarPageProps) {
           }}
           initialOpenSlug={params.taller}
           initialTab={params.tab}
+          isAuthenticated={Boolean(user)}
         />
       )}
     </>

@@ -209,14 +209,14 @@ isOneToOne: false
                   ]
                 },"coupons": {
                   Row: {
-                    "active": boolean,"code": string,"created_at": string,"created_by": string | null,"description": string | null,"discount_type": string,"discount_value": number,"expires_at": string | null,"id": number,"max_uses": number | null,"min_booking_clp": number,"updated_at": string,"uses_count": number,"workshop_id": number | null
+                    "active": boolean,"code": string,"created_at": string,"created_by": string | null,"description": string | null,"discount_type": string,"discount_value": number,"expires_at": string | null,"first_booking_only": boolean,"id": number,"max_uses": number | null,"min_booking_clp": number,"requires_auth": boolean,"updated_at": string,"uses_count": number,"workshop_id": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"code": string,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"discount_type": string,"discount_value": number,"expires_at"?: string | null,"id"?: never,"max_uses"?: number | null,"min_booking_clp"?: number,"updated_at"?: string,"uses_count"?: number,"workshop_id"?: number | null
+                    "active"?: boolean,"code": string,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"discount_type": string,"discount_value": number,"expires_at"?: string | null,"first_booking_only"?: boolean,"id"?: never,"max_uses"?: number | null,"min_booking_clp"?: number,"requires_auth"?: boolean,"updated_at"?: string,"uses_count"?: number,"workshop_id"?: number | null
                   }
                   Update: {
-                    "active"?: boolean,"code"?: string,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"discount_type"?: string,"discount_value"?: number,"expires_at"?: string | null,"id"?: never,"max_uses"?: number | null,"min_booking_clp"?: number,"updated_at"?: string,"uses_count"?: number,"workshop_id"?: number | null
+                    "active"?: boolean,"code"?: string,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"discount_type"?: string,"discount_value"?: number,"expires_at"?: string | null,"first_booking_only"?: boolean,"id"?: never,"max_uses"?: number | null,"min_booking_clp"?: number,"requires_auth"?: boolean,"updated_at"?: string,"uses_count"?: number,"workshop_id"?: number | null
                   }
                   Relationships: [
                     {

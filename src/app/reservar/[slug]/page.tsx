@@ -6,6 +6,7 @@ import { ArrowLeft } from "lucide-react";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { BookingFlowClient } from "@/components/reservar/BookingFlowClient";
+import type { CouponValidationResult } from "@/app/reservar/[slug]/actions";
 import { SERVICES } from "@/lib/catalog";
 import { isMercadoPagoConfigured } from "@/lib/payments/mercadopago";
 import { hasAdminClientEnv } from "@/lib/supabase/admin";
@@ -19,6 +20,7 @@ interface ReservarPageProps {
     frenos?: string;
     transmision?: string;
     bici?: string;
+    cupon?: string;
   }>;
 }
 
@@ -142,8 +144,37 @@ async function ReservarContent({ params, searchParams }: ReservarPageProps) {
   if (query.frenos) nextUrlParams.set("frenos", query.frenos);
   if (query.transmision) nextUrlParams.set("transmision", query.transmision);
   if (query.bici) nextUrlParams.set("bici", query.bici);
-  const loginNextUrl = `/reservar/${workshopRow.slug}?${nextUrlParams.toString()}`;
   const backSearchUrl = `/buscar?${nextUrlParams.toString()}`;
+  if (query.cupon) nextUrlParams.set("cupon", query.cupon);
+  const loginNextUrl = `/reservar/${workshopRow.slug}?${nextUrlParams.toString()}`;
+
+  let initialCoupon: CouponValidationResult | null = null;
+  let initialCouponNotice: string | undefined = undefined;
+  const requestedCoupon = query.cupon?.trim().toUpperCase() ?? "";
+
+  if (user && requestedCoupon) {
+    const { data: couponData } = await supabase.rpc("validate_coupon", {
+      p_code: requestedCoupon,
+      p_workshop_id: workshopRow.id,
+      p_price_clp: matchedService.price_clp,
+    });
+    const couponRow = Array.isArray(couponData) ? couponData[0] : couponData;
+    if (couponRow?.valid) {
+      initialCoupon = {
+        valid: true,
+        message: couponRow.message ?? "Cupón aplicado correctamente.",
+        code: couponRow.code ?? requestedCoupon,
+        discountType: couponRow.discount_type ?? null,
+        discountValue: Number(couponRow.discount_value ?? 0),
+        discountClp: Number(couponRow.discount_clp ?? 0),
+        finalPriceClp: Number(
+          couponRow.final_price_clp ?? matchedService.price_clp
+        ),
+      };
+    } else if (couponRow?.message) {
+      initialCouponNotice = couponRow.message;
+    }
+  }
 
   const parsedBikeId =
     query.bici && Number.isInteger(Number(query.bici))
@@ -201,6 +232,8 @@ async function ReservarContent({ params, searchParams }: ReservarPageProps) {
       initialFrenos={query.frenos || ""}
       initialTransmision={query.transmision || ""}
       loginNextUrl={loginNextUrl}
+      initialCoupon={initialCoupon}
+      initialCouponNotice={initialCouponNotice}
       mercadoPagoEnabled={
         isMercadoPagoConfigured() &&
         hasAdminClientEnv() &&

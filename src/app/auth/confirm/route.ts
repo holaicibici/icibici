@@ -16,9 +16,7 @@ export async function GET(request: NextRequest) {
   const fallbackNext = type === "recovery" ? "/recuperar-clave/nueva" : "/mi-cuenta";
   const nextPath = sanitizeNextPath(searchParams.get("next"), fallbackNext);
 
-  const redirectTo = request.nextUrl.clone();
-  redirectTo.pathname = nextPath;
-  redirectTo.search = "";
+  const redirectTo = new URL(nextPath, request.nextUrl.origin);
 
   if (tokenHash && type) {
     const supabase = await createClient();

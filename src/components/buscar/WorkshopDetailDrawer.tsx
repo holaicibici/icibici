@@ -10,6 +10,7 @@ import {
   ChevronDown,
   Clock,
   ExternalLink,
+  Gift,
   Lock,
   MapPin,
   MessageSquareText,
@@ -42,6 +43,7 @@ import {
   getWorkshopOpenStatus,
   type WeeklyOpeningHours,
 } from "@/lib/opening-hours";
+import { buildWelcomeRegisterHref } from "@/lib/coupons";
 import { cn } from "@/lib/utils";
 import type { WorkshopSearchCardItem } from "@/components/buscar/WorkshopSearchResults";
 
@@ -136,6 +138,7 @@ interface WorkshopDetailDrawerProps {
     transmision?: string;
     bici?: string;
   };
+  isAuthenticated: boolean;
 }
 
 export function WorkshopDetailDrawer({
@@ -147,6 +150,7 @@ export function WorkshopDetailDrawer({
   selectedServiceSlug,
   selectedServiceLabel,
   filterParams,
+  isAuthenticated,
 }: WorkshopDetailDrawerProps) {
   const prefersReduced = useReducedMotion();
   const [isDesktop, setIsDesktop] = React.useState(true);
@@ -261,7 +265,7 @@ export function WorkshopDetailDrawer({
     communeLabel
   );
 
-  function buildReserveHref(serviceSlug: string) {
+  function buildReserveParams(serviceSlug: string) {
     const params = new URLSearchParams();
     params.set("servicio", serviceSlug);
     if (filterParams.tipo) params.set("tipo", filterParams.tipo);
@@ -270,8 +274,17 @@ export function WorkshopDetailDrawer({
       params.set("transmision", filterParams.transmision);
     }
     if (filterParams.bici) params.set("bici", filterParams.bici);
-    return `/reservar/${currentSlug}?${params.toString()}`;
+    return params;
   }
+
+  function buildReserveHref(serviceSlug: string) {
+    return `/reservar/${currentSlug}?${buildReserveParams(serviceSlug).toString()}`;
+  }
+
+  const welcomeRegisterHref = buildWelcomeRegisterHref(
+    currentSlug,
+    buildReserveParams(selectedServiceSlug)
+  );
 
   const sortedServices = [...(detail?.services ?? [])].sort((a, b) => {
     if (a.service_slug === selectedServiceSlug) return -1;
@@ -988,25 +1001,40 @@ export function WorkshopDetailDrawer({
         </div>
 
         {/* Sticky Footer */}
-        <DrawerFooter className="flex-row items-center justify-between gap-4 bg-white">
-          <div className="min-w-0">
-            <p className="truncate text-xs font-semibold text-[#4A5872]">
-              {selectedServiceLabel} · IVA incl.
-            </p>
-            <p className="font-[family-name:var(--font-display)] text-xl font-extrabold text-[#023E8A]">
-              {formatClp(workshop.priceClp)}
-            </p>
+        <DrawerFooter className="flex-col gap-2.5 bg-white">
+          <div className="flex w-full items-center justify-between gap-4">
+            <div className="min-w-0">
+              <p className="truncate text-xs font-semibold text-[#4A5872]">
+                {selectedServiceLabel} · IVA incl.
+              </p>
+              <p className="font-[family-name:var(--font-display)] text-xl font-extrabold text-[#023E8A]">
+                {formatClp(workshop.priceClp)}
+              </p>
+            </div>
+
+            <Link
+              href={buildReserveHref(selectedServiceSlug)}
+              className={cn(
+                buttonVariants({ variant: "primary", size: "md" }),
+                "shrink-0 px-6"
+              )}
+            >
+              Reservar hora
+            </Link>
           </div>
 
-          <Link
-            href={buildReserveHref(selectedServiceSlug)}
-            className={cn(
-              buttonVariants({ variant: "primary", size: "md" }),
-              "shrink-0 px-6"
-            )}
-          >
-            Reservar hora
-          </Link>
+          {!isAuthenticated && (
+            <Link
+              href={welcomeRegisterHref}
+              className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#00B4D8]/50 bg-[#F7FBFE] px-3 py-2 text-xs font-bold text-[#023E8A] transition-colors hover:border-[#0077B6] hover:bg-[#CAF0F8]/60"
+            >
+              <Gift
+                className="h-3.5 w-3.5 shrink-0 text-[#0077B6]"
+                aria-hidden="true"
+              />
+              <span>¿Sin cuenta? Inscríbete y obtén 10% dcto</span>
+            </Link>
+          )}
         </DrawerFooter>
           </>
         )}
