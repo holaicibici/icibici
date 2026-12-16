@@ -49,13 +49,10 @@ export function IcibiciLogo({ dark = false }: { dark?: boolean }) {
       <Image
         src="/logo_icibici.png"
         alt="icibici"
-        width={582}
-        height={402}
+        width={518}
+        height={382}
         priority
-        className={cn(
-          "h-11 w-auto object-contain sm:h-12",
-          !dark && "mix-blend-multiply"
-        )}
+        className="h-11 w-auto object-contain sm:h-12"
       />
     </Link>
   );

@@ -184,9 +184,9 @@ export function CyclistDashboardShell({
               <Image
                 src="/logo_icibici.png"
                 alt="icibici"
-                width={582}
-                height={402}
-                className="h-9 w-auto object-contain mix-blend-multiply"
+                width={518}
+                height={382}
+                className="h-9 w-auto object-contain"
               />
             </Link>
           )}
@@ -368,9 +368,9 @@ export function CyclistDashboardShell({
           <Image
             src="/logo_icibici.png"
             alt="icibici"
-            width={582}
-            height={402}
-            className="h-9 w-auto object-contain mix-blend-multiply"
+            width={518}
+            height={382}
+            className="h-9 w-auto object-contain"
           />
         </Link>
 

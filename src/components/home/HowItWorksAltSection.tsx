@@ -1,3 +1,4 @@
+import Image from "next/image";
 import {
   CreditCard,
   QrCode,
@@ -331,7 +332,15 @@ export function HowItWorksAltSection() {
                     <Icon className="h-9 w-9 stroke-[1.6]" aria-hidden="true" />
                   </div>
                   <div className="min-w-0 space-y-1">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <Image
+                        src="/icon_icibici.png"
+                        alt=""
+                        width={155}
+                        height={186}
+                        aria-hidden="true"
+                        className="h-5 w-auto shrink-0 object-contain"
+                      />
                       <span className="text-[11px] font-bold uppercase tracking-widest text-[#0077B6]">
                         Paso {number}
                       </span>

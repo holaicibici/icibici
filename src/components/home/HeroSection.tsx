@@ -68,12 +68,12 @@ export function HeroSection() {
           as="h1"
           inView={false}
           stagger={0.08}
-          lines={["Agendar tu bici", "nunca fue tan ICI."]}
-          className="max-w-3xl text-balance text-4xl font-extrabold tracking-tight text-white [text-shadow:0_2px_24px_rgba(0,0,0,0.65),0_1px_4px_rgba(0,0,0,0.45)] sm:text-5xl lg:text-6xl lg:leading-[1.06]"
+          lines={["Agendar tu bici", "nunca fue tan ICI"]}
+          className="max-w-4xl text-balance text-5xl font-extrabold leading-[1.06] tracking-tight text-white [text-shadow:0_2px_24px_rgba(0,0,0,0.65),0_1px_4px_rgba(0,0,0,0.45)] sm:text-6xl lg:text-7xl lg:leading-[1.04] xl:text-[4.75rem]"
         />
 
         <EditorialFade inView={false} delay={0.18} yOffset={14}>
-          <p className="mt-5 max-w-2xl text-pretty text-base font-medium leading-relaxed text-white [text-shadow:0_2px_16px_rgba(0,0,0,0.75),0_1px_3px_rgba(0,0,0,0.55)] sm:text-lg">
+          <p className="mt-6 max-w-3xl text-pretty text-lg font-medium leading-relaxed text-white [text-shadow:0_2px_16px_rgba(0,0,0,0.75),0_1px_3px_rgba(0,0,0,0.55)] sm:text-xl lg:text-2xl">
             Conecta tus rutas y deja que ICIBICI lleve la cuenta de la mantención.
           </p>
         </EditorialFade>

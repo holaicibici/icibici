@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { AlertCircle, CheckCircle2, Loader2, Mail } from "lucide-react";
-import { AuthShell, type AuthSidePanel } from "@/components/auth/AuthShell";
+import { AuthShell } from "@/components/auth/AuthShell";
 import { PasswordInput } from "@/components/auth/PasswordInput";
 import { Button } from "@/components/ui/button";
 import { isValidEmail } from "@/lib/auth/validation";
@@ -12,35 +12,6 @@ import { cn } from "@/lib/utils";
 import { signInAction, type AuthActionState } from "./actions";
 
 const initialState: AuthActionState = {};
-
-const LOGIN_SIDE_PANEL: AuthSidePanel = {
-  imageSrc: "/images/hero-cyclist.jpg",
-  imageAlt: "Ciclistas rodando en carretera al amanecer",
-  eyebrow: "Acceso icibici",
-  title: "Todo tu historial de mantención en un solo lugar",
-  subtitle:
-    "Ingresa como ciclista para gestionar tus bicis y reservas, o entra directo a tu panel de taller.",
-  highlights: [
-    {
-      icon: "history",
-      title: "Ficha pieza por pieza",
-      description:
-        "Consulta el estado de cadena, frenos y transmisión tras cada visita.",
-    },
-    {
-      icon: "qr",
-      title: "Retiro validado con QR",
-      description:
-        "Sigue el avance de tu reserva y retira tu bici sin confusiones.",
-    },
-    {
-      icon: "shield",
-      title: "Precios fijos y aprobación previa",
-      description:
-        "Apruebas o rechazas en línea cualquier servicio extra antes del trabajo.",
-    },
-  ],
-};
 
 function IngresarForm() {
   const searchParams = useSearchParams();
@@ -278,10 +249,9 @@ function IngresarForm() {
 export default function IngresarPage() {
   return (
     <AuthShell
-      variant="split"
+      variant="centered"
       backHref="/"
       backLabel="Volver al inicio"
-      sidePanel={LOGIN_SIDE_PANEL}
     >
       <React.Suspense
         fallback={

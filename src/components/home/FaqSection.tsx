@@ -52,7 +52,7 @@ export function FaqSection() {
       id="preguntas-frecuentes"
       className="bg-[#F7FBFE] py-20 sm:py-28"
     >
-      <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
         <MaskedLines
           as="h2"
           inView
