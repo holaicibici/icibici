@@ -2,13 +2,11 @@ import Image from "next/image";
 import {
   CreditCard,
   QrCode,
-  ShieldCheck,
   SlidersHorizontal,
   Wrench,
 } from "lucide-react";
 import {
   EditorialFade,
-  MaskedLines,
   StaggerGroup,
   StaggerItem,
 } from "@/components/motion/MaskedReveal";
@@ -324,24 +322,28 @@ export function HowItWorksAltSection() {
       className="bg-white py-20 text-[#0B132B] sm:py-28"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-2xl text-center">
-          <MaskedLines
-            as="h2"
-            inView
-            lines={["4 pasos"]}
-            className="text-5xl font-extrabold tracking-tight text-[#023E8A] sm:text-6xl"
-          />
-          <EditorialFade delay={0.1}>
-            <p className="mt-2 text-2xl font-bold tracking-tight text-[#0077B6] sm:text-3xl">
-              Así de ICI
-            </p>
-          </EditorialFade>
-        </div>
+        <div className="grid grid-cols-1 items-start gap-12 lg:grid-cols-12">
+          <div className="flex flex-col items-center gap-6 lg:col-span-5 lg:items-start">
+            <EditorialFade>
+              <h2 className="inline-flex items-center gap-3.5 text-left">
+                <span className="font-[family-name:var(--font-display)] text-[5.5rem] font-extrabold leading-[0.82] tracking-tighter text-[#023E8A] sm:text-[6.5rem]">
+                  4
+                </span>
+                <span className="flex flex-col justify-center">
+                  <span className="font-[family-name:var(--font-display)] text-[2.5rem] font-extrabold leading-[1.02] tracking-tight text-[#023E8A] sm:text-[3rem]">
+                    pasos
+                  </span>
+                  <span className="mt-0.5 font-[family-name:var(--font-display)] text-2xl font-bold leading-[1.1] tracking-tight text-[#0077B6] sm:text-[1.85rem]">
+                    Así de ICI
+                  </span>
+                </span>
+              </h2>
+            </EditorialFade>
 
-        <div className="mt-14 grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
-          <EditorialFade className="lg:col-span-5">
-            <CyclingWorkshopIllustration />
-          </EditorialFade>
+            <EditorialFade delay={0.08} className="w-full">
+              <CyclingWorkshopIllustration />
+            </EditorialFade>
+          </div>
 
           <StaggerGroup
             stagger={0.08}
@@ -379,22 +381,6 @@ export function HowItWorksAltSection() {
             ))}
           </StaggerGroup>
         </div>
-
-        <EditorialFade delay={0.12} className="mt-10">
-          <div className="flex flex-col gap-3 rounded-2xl border border-[#ADE8F4] bg-[#F7FBFE] px-6 py-5 sm:flex-row sm:items-start sm:gap-4 sm:px-7 sm:py-6">
-            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#CAF0F8] text-[#023E8A]">
-              <ShieldCheck className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <div className="space-y-1">
-              <h3 className="text-base font-extrabold text-[#023E8A] sm:text-lg">
-                ¿Me pueden cobrar algo que no reservé?
-              </h3>
-              <p className="text-sm leading-relaxed text-[#4A5872] sm:text-base">
-                No sin tu aprobación. Si el mecánico encuentra algo más que reparar, te envía el servicio con su precio y tú decides si lo aceptas. Solo pagas lo que apruebas.
-              </p>
-            </div>
-          </div>
-        </EditorialFade>
       </div>
     </section>
   );

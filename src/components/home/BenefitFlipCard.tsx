@@ -61,7 +61,7 @@ export function BenefitFlipCard({
         ease: EDITORIAL_EASE,
       }}
       style={{ perspective: "1200px" }}
-      className="group h-full cursor-pointer rounded-3xl outline-none focus-visible:ring-2 focus-visible:ring-[#0077B6] focus-visible:ring-offset-2"
+      className="group h-full cursor-pointer rounded-3xl outline-none focus-visible:ring-2 focus-visible:ring-[#48CAE4] focus-visible:ring-offset-2 focus-visible:ring-offset-[#023E8A]"
     >
       <motion.div
         className="grid h-full min-h-[272px] w-full"
@@ -81,7 +81,7 @@ export function BenefitFlipCard({
                 }
           }
           className={cn(
-            "col-start-1 row-start-1 flex h-full flex-col rounded-3xl border border-[#ADE8F4]/80 bg-white p-7 shadow-[0_12px_32px_rgba(2,62,138,0.06)] transition-shadow duration-300 group-hover:shadow-[0_16px_38px_rgba(2,62,138,0.12)]",
+            "col-start-1 row-start-1 flex h-full flex-col rounded-3xl border border-white/90 bg-white p-7 shadow-[0_14px_34px_rgba(3,11,26,0.22)] transition-shadow duration-300 group-hover:shadow-[0_18px_42px_rgba(3,11,26,0.3)]",
             isFlipped && "pointer-events-none",
             prefersReduced &&
               (isFlipped
@@ -119,7 +119,7 @@ export function BenefitFlipCard({
                 }
           }
           className={cn(
-            "col-start-1 row-start-1 flex h-full flex-col justify-between rounded-3xl border border-[#2C4ACB] bg-[#2C4ACB] p-7 text-white shadow-[0_18px_40px_rgba(44,74,203,0.28)]",
+            "col-start-1 row-start-1 flex h-full flex-col justify-between rounded-3xl border border-white/25 bg-[#2C4ACB] p-7 text-white shadow-[0_18px_42px_rgba(3,11,26,0.35)]",
             !isFlipped && "pointer-events-none",
             prefersReduced &&
               (isFlipped

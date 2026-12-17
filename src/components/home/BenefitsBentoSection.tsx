@@ -48,16 +48,16 @@ const CYCLIST_BENEFITS = [
 
 export function BenefitsBentoSection() {
   return (
-    <section className="bg-white py-20 sm:py-28">
+    <section className="bg-[#023E8A] py-20 sm:py-28">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <MaskedLines
           as="h2"
           inView
           lines={["Lo que icibici hace por ti"]}
-          className="max-w-4xl text-[2.5rem] font-extrabold leading-[1.08] tracking-tight text-[#023E8A] sm:text-5xl lg:text-[3.5rem] lg:leading-[1.06]"
+          className="max-w-4xl text-[2.5rem] font-extrabold leading-[1.08] tracking-tight text-white sm:text-5xl lg:text-[3.5rem] lg:leading-[1.06]"
         />
         <EditorialFade delay={0.1}>
-          <p className="mt-2 font-[family-name:var(--font-display)] text-2xl font-bold tracking-tight text-[#00B4D8] sm:text-3xl lg:text-[2rem]">
+          <p className="mt-2 font-[family-name:var(--font-display)] text-2xl font-bold tracking-tight text-[#48CAE4] sm:text-3xl lg:text-[2rem]">
             (y por tu bici)
           </p>
         </EditorialFade>
