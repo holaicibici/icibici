@@ -12,11 +12,6 @@ export interface HeroSlide {
 
 export const HERO_SLIDES: readonly HeroSlide[] = [
   {
-    src: "/images/hero-slide-1.jpeg",
-    alt: "Mecánico ajustando los frenos de una bicicleta azul en el taller",
-    objectPosition: "object-center",
-  },
-  {
     src: "/images/hero-slide-2.jpg",
     alt: "Niño con casco saltando en bicicleta sobre una rampa en el skatepark",
     objectPosition: "object-[center_35%]",
