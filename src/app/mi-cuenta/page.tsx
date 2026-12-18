@@ -50,6 +50,8 @@ async function MiCuentaContent({ searchParams }: MiCuentaPageProps) {
     { data: bikeRows },
     { data: statusRows },
     { data: bookingRows },
+    { data: transferRows },
+    { data: serviceHistoryRows },
   ] = await Promise.all([
     supabase
       .from("profiles")
@@ -61,7 +63,7 @@ async function MiCuentaContent({ searchParams }: MiCuentaPageProps) {
     supabase
       .from("bikes")
       .select(
-        "id, nickname, brand, model, bike_type_slug, brake_type, drivetrain_type, archived_at"
+        "id, nickname, brand, model, bike_type_slug, brake_type, drivetrain_type, photo_path, archived_at"
       )
       .eq("user_id", user.id)
       .order("created_at", { ascending: false }),
@@ -78,6 +80,8 @@ async function MiCuentaContent({ searchParams }: MiCuentaPageProps) {
       )
       .eq("user_id", user.id)
       .order("scheduled_at", { ascending: false }),
+    supabase.rpc("get_my_pending_bike_transfers"),
+    supabase.rpc("get_my_bikes_service_history"),
   ]);
 
   if (profile?.is_suspended) {
@@ -135,6 +139,59 @@ async function MiCuentaContent({ searchParams }: MiCuentaPageProps) {
       ? user.user_metadata.avatar_url
       : null;
 
+  const pendingTransfers = (Array.isArray(transferRows) ? transferRows : []).map(
+    (row) => ({
+      id: Number(row.id),
+      direction:
+        row.direction === "incoming"
+          ? ("incoming" as const)
+          : ("outgoing" as const),
+      bike_id: Number(row.bike_id),
+      to_email: String(row.to_email ?? ""),
+      message: row.message ?? null,
+      expires_at: String(row.expires_at),
+      created_at: String(row.created_at),
+      sender_name: String(row.sender_name ?? "Un ciclista de icibici"),
+      bike_nickname: row.bike_nickname ?? null,
+      bike_brand: String(row.bike_brand ?? ""),
+      bike_model: row.bike_model ?? null,
+      bike_type_slug: String(row.bike_type_slug ?? "urbana"),
+      bike_brake_type: String(row.bike_brake_type ?? "no_se"),
+      bike_drivetrain_type: String(row.bike_drivetrain_type ?? "no_se"),
+      bike_photo_path: row.bike_photo_path ?? null,
+      completed_services_count: Number(row.completed_services_count ?? 0),
+    })
+  );
+
+  const bikeServiceHistory = (
+    Array.isArray(serviceHistoryRows) ? serviceHistoryRows : []
+  ).map((row) => ({
+    booking_id: Number(row.booking_id),
+    bike_id: Number(row.bike_id),
+    service_label: String(row.service_label ?? ""),
+    scheduled_date: String(row.scheduled_date ?? ""),
+    completed_at: row.completed_at ?? null,
+    workshop_name: String(row.workshop_name ?? "Taller icibici"),
+    workshop_commune_slug: String(row.workshop_commune_slug ?? ""),
+    mechanic_notes: row.mechanic_notes ?? null,
+    is_previous_owner: Boolean(row.is_previous_owner),
+    component_reports: Array.isArray(row.component_reports)
+      ? row.component_reports.flatMap((item) => {
+          if (!item || typeof item !== "object" || Array.isArray(item)) {
+            return [];
+          }
+          const rec = item as Record<string, unknown>;
+          return [
+            {
+              component_label: String(rec.component_label ?? ""),
+              status: String(rec.status ?? "bien"),
+              note: typeof rec.note === "string" ? rec.note : null,
+            },
+          ];
+        })
+      : [],
+  }));
+
   return (
     <CyclistDashboardShell
       initialView={initialView}
@@ -152,6 +209,8 @@ async function MiCuentaContent({ searchParams }: MiCuentaPageProps) {
       bikes={bikeRows ?? []}
       componentStatuses={statusRows ?? []}
       bookings={bookings}
+      pendingTransfers={pendingTransfers}
+      bikeServiceHistory={bikeServiceHistory}
     />
   );
 }

@@ -323,7 +323,7 @@ export function HowItWorksAltSection() {
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 items-start gap-12 lg:grid-cols-12">
-          <div className="flex flex-col items-center gap-6 lg:col-span-5 lg:items-start">
+          <div className="flex flex-col items-center gap-6 lg:col-span-5">
             <EditorialFade>
               <h2 className="inline-flex items-center gap-3.5 text-left">
                 <span className="font-[family-name:var(--font-display)] text-[5.5rem] font-extrabold leading-[0.82] tracking-tighter text-[#023E8A] sm:text-[6.5rem]">

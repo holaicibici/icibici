@@ -83,7 +83,7 @@ export function FeaturedWorkshopsSection() {
               as="h2"
               inView
               lines={["Talleres destacados"]}
-              className="text-4xl font-extrabold tracking-tight text-[#023E8A] sm:text-5xl"
+              className="text-[2.5rem] font-extrabold leading-[1.08] tracking-tight text-[#023E8A] sm:text-5xl lg:text-[3.5rem] lg:leading-[1.06]"
             />
             <EditorialFade delay={0.1}>
               <p className="text-sm leading-relaxed text-[#4A5872] sm:text-base">

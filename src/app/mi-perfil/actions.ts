@@ -1,8 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { BIKE_TYPES, COMMUNES } from "@/lib/catalog";
+import {
+  sendBikeTransferAcceptedEmail,
+  sendBikeTransferReceivedEmail,
+  sendBikeTransferRejectedEmail,
+} from "@/lib/email/resend";
 import {
   isValidChileanMobileDigits,
   sanitizeChileanMobileDigits,
@@ -41,12 +47,57 @@ export interface BikeActionState {
   success?: string;
 }
 
+export interface BikeTransferActionResult {
+  error?: string;
+  success?: string;
+}
+
 const MAX_AVATAR_BYTES = 60 * 1024;
 const ALLOWED_AVATAR_UPLOAD_TYPES = new Map<string, string>([
   ["image/webp", "webp"],
   ["image/jpeg", "jpg"],
   ["image/png", "png"],
 ]);
+
+const BIKE_PHOTOS_BUCKET = "bike-photos";
+const MAX_BIKE_PHOTO_BYTES = 380 * 1024;
+const ALLOWED_BIKE_PHOTO_UPLOAD_TYPES = new Map<string, string>([
+  ["image/webp", "webp"],
+  ["image/jpeg", "jpg"],
+  ["image/png", "png"],
+]);
+
+function extractOwnedBikePhotoPath(
+  publicUrl: string | null | undefined,
+  userId: string
+): string | null {
+  if (!publicUrl) return null;
+  const marker = `/storage/v1/object/public/${BIKE_PHOTOS_BUCKET}/`;
+  const idx = publicUrl.indexOf(marker);
+  if (idx === -1) return null;
+  const rawPath = publicUrl.slice(idx + marker.length).split("?")[0];
+  let decodedPath: string;
+  try {
+    decodedPath = decodeURIComponent(rawPath);
+  } catch {
+    decodedPath = rawPath;
+  }
+  return decodedPath.startsWith(`${userId}/`) ? decodedPath : null;
+}
+
+async function hasPendingBikeTransfer(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  bikeId: number
+): Promise<boolean> {
+  const { data } = await supabase
+    .from("bike_transfers")
+    .select("id")
+    .eq("bike_id", bikeId)
+    .eq("status", "pending")
+    .gt("expires_at", new Date().toISOString())
+    .maybeSingle();
+  return Boolean(data);
+}
 
 const VALID_BIKE_TYPE_SLUGS = new Set(BIKE_TYPES.map((b) => b.slug));
 const VALID_COMMUNE_SLUGS = new Set(COMMUNES.map((c) => c.slug));
@@ -374,6 +425,22 @@ export async function saveBikeAction(
   const bikeTypeSlug = String(formData.get("bike_type_slug") ?? "").trim();
   const brakeRaw = String(formData.get("brake_type") ?? "no_se").trim();
   const drivetrainRaw = String(formData.get("drivetrain_type") ?? "no_se").trim();
+  const photoEntry = formData.get("photo");
+  const removePhoto = String(formData.get("remove_photo") ?? "") === "1";
+
+  const photoFile =
+    photoEntry instanceof File && photoEntry.size > 0 ? photoEntry : null;
+
+  if (photoFile) {
+    if (photoFile.size > MAX_BIKE_PHOTO_BYTES) {
+      return {
+        error: "La foto de la bicicleta supera el límite de 380 KB permitidos.",
+      };
+    }
+    if (!ALLOWED_BIKE_PHOTO_UPLOAD_TYPES.has(photoFile.type)) {
+      return { error: "Formato de foto no permitido. Usa WebP, JPG o PNG." };
+    }
+  }
 
   if (!brand) {
     return { error: "Indica la marca de tu bicicleta." };
@@ -396,19 +463,96 @@ export async function saveBikeAction(
     drivetrain_type: drivetrainType,
   };
 
+  async function uploadBikePhoto(
+    file: File,
+    tag: string
+  ): Promise<{ objectPath: string; publicUrl: string } | { error: string }> {
+    const ext = ALLOWED_BIKE_PHOTO_UPLOAD_TYPES.get(file.type) ?? "webp";
+    const objectPath = `${user!.id}/bike-${tag}-${Date.now()}.${ext}`;
+    const fileBuffer = await file.arrayBuffer();
+    const { error: uploadError } = await supabase.storage
+      .from(BIKE_PHOTOS_BUCKET)
+      .upload(objectPath, fileBuffer, {
+        contentType: file.type,
+        cacheControl: "31536000",
+        upsert: true,
+      });
+
+    if (uploadError) {
+      return {
+        error: "No pudimos subir la foto de tu bicicleta. Inténtalo nuevamente.",
+      };
+    }
+
+    const {
+      data: { publicUrl },
+    } = supabase.storage.from(BIKE_PHOTOS_BUCKET).getPublicUrl(objectPath);
+
+    return { objectPath, publicUrl };
+  }
+
   if (bikeIdRaw) {
     const bikeId = Number(bikeIdRaw);
     if (!Number.isInteger(bikeId) || bikeId <= 0) {
       return { error: "Identificador de bicicleta inválido." };
     }
+
+    const { data: existingBike, error: fetchError } = await supabase
+      .from("bikes")
+      .select("id, photo_path")
+      .eq("id", bikeId)
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (fetchError || !existingBike) {
+      return { error: "No encontramos esa bicicleta en tu cuenta." };
+    }
+
+    if (await hasPendingBikeTransfer(supabase, bikeId)) {
+      return {
+        error:
+          "Esta bicicleta tiene una transferencia pendiente. Cancélala primero para poder editarla.",
+      };
+    }
+
+    let uploaded: { objectPath: string; publicUrl: string } | null = null;
+    if (photoFile) {
+      const uploadResult = await uploadBikePhoto(photoFile, String(bikeId));
+      if ("error" in uploadResult) {
+        return { error: uploadResult.error };
+      }
+      uploaded = uploadResult;
+    }
+
+    const updatePayload: typeof payload & { photo_path?: string | null } = {
+      ...payload,
+    };
+    if (uploaded) {
+      updatePayload.photo_path = uploaded.publicUrl;
+    } else if (removePhoto) {
+      updatePayload.photo_path = null;
+    }
+
     const { error } = await supabase
       .from("bikes")
-      .update(payload)
+      .update(updatePayload)
       .eq("id", bikeId)
       .eq("user_id", user.id);
 
     if (error) {
+      if (uploaded) {
+        await supabase.storage
+          .from(BIKE_PHOTOS_BUCKET)
+          .remove([uploaded.objectPath]);
+      }
       return { error: "No pudimos actualizar tu bicicleta. Inténtalo nuevamente." };
+    }
+
+    if ((uploaded || removePhoto) && existingBike.photo_path) {
+      const oldPath = extractOwnedBikePhotoPath(existingBike.photo_path, user.id);
+      if (oldPath && oldPath !== uploaded?.objectPath) {
+        await supabase.storage.from(BIKE_PHOTOS_BUCKET).remove([oldPath]);
+      }
     }
 
     revalidatePath("/mi-perfil");
@@ -416,12 +560,27 @@ export async function saveBikeAction(
     return { success: "Bicicleta actualizada." };
   }
 
+  let uploaded: { objectPath: string; publicUrl: string } | null = null;
+  if (photoFile) {
+    const uploadResult = await uploadBikePhoto(photoFile, "new");
+    if ("error" in uploadResult) {
+      return { error: uploadResult.error };
+    }
+    uploaded = uploadResult;
+  }
+
   const { error } = await supabase.from("bikes").insert({
     ...payload,
     user_id: user.id,
+    photo_path: uploaded?.publicUrl ?? null,
   });
 
   if (error) {
+    if (uploaded) {
+      await supabase.storage
+        .from(BIKE_PHOTOS_BUCKET)
+        .remove([uploaded.objectPath]);
+    }
     return { error: "No pudimos agregar tu bicicleta. Inténtalo nuevamente." };
   }
 
@@ -440,6 +599,13 @@ export async function archiveBikeAction(
 
   if (!user) {
     return { error: "Sesión expirada." };
+  }
+
+  if (await hasPendingBikeTransfer(supabase, bikeId)) {
+    return {
+      error:
+        "Esta bicicleta tiene una transferencia pendiente. Cancélala primero para poder archivarla.",
+    };
   }
 
   const { error } = await supabase
@@ -482,4 +648,221 @@ export async function restoreBikeAction(
   revalidatePath("/mi-perfil");
   revalidatePath("/mi-cuenta");
   return {};
+}
+
+export async function initiateBikeTransferAction(
+  bikeId: number,
+  recipientEmail: string,
+  message?: string
+): Promise<BikeTransferActionResult> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return {
+      error: "Tu sesión expiró. Vuelve a ingresar para transferir una bicicleta.",
+    };
+  }
+
+  if (!Number.isInteger(bikeId) || bikeId <= 0) {
+    return { error: "Identificador de bicicleta inválido." };
+  }
+
+  const trimmedEmail = recipientEmail.trim().toLowerCase();
+  if (!trimmedEmail) {
+    return { error: "Ingresa el correo electrónico de la persona destinataria." };
+  }
+
+  const trimmedMessage = message?.trim() || undefined;
+
+  const { data, error } = await supabase.rpc("initiate_bike_transfer", {
+    p_bike_id: bikeId,
+    p_recipient_email: trimmedEmail,
+    p_message: trimmedMessage,
+  });
+
+  if (error) {
+    return {
+      error: error.message || "No pudimos iniciar la transferencia de tu bicicleta.",
+    };
+  }
+
+  const row = Array.isArray(data) ? data[0] : data;
+  if (row?.recipient_email) {
+    try {
+      await sendBikeTransferReceivedEmail(row.recipient_email, {
+        recipientName: row.recipient_name,
+        senderName: row.sender_name,
+        bikeBrand: row.bike_brand,
+        bikeModel: row.bike_model,
+        bikeNickname: row.bike_nickname,
+        bikeTypeSlug: row.bike_type_slug,
+        completedServicesCount: Number(row.completed_services_count ?? 0),
+        message: trimmedMessage ?? null,
+        expiresAtIso: row.expires_at,
+      });
+    } catch (emailErr) {
+      console.warn(
+        "[icibici] No se pudo enviar el correo de transferencia recibida:",
+        emailErr
+      );
+    }
+  }
+
+  revalidatePath("/mi-perfil");
+  revalidatePath("/mi-cuenta");
+  return {
+    success:
+      "Solicitud enviada. La otra persona deberá aceptarla desde su cuenta de icibici (vence en 7 días).",
+  };
+}
+
+export async function respondBikeTransferAction(
+  transferId: number,
+  accept: boolean
+): Promise<BikeTransferActionResult> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return {
+      error: "Tu sesión expiró. Vuelve a ingresar para responder la transferencia.",
+    };
+  }
+
+  if (!Number.isInteger(transferId) || transferId <= 0) {
+    return { error: "Identificador de transferencia inválido." };
+  }
+
+  const { data, error } = await supabase.rpc("respond_bike_transfer", {
+    p_transfer_id: transferId,
+    p_accept: accept,
+  });
+
+  if (error) {
+    return {
+      error: error.message || "No pudimos procesar tu respuesta.",
+    };
+  }
+
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row) {
+    return { error: "No encontramos el detalle de esta transferencia." };
+  }
+
+  if (row.outcome === "expired") {
+    revalidatePath("/mi-perfil");
+    revalidatePath("/mi-cuenta");
+    return {
+      error: "Esta solicitud de transferencia venció (plazo máximo de 7 días).",
+    };
+  }
+
+  if (
+    row.outcome === "accepted" &&
+    row.old_photo_path &&
+    row.from_user_id &&
+    row.to_user_id
+  ) {
+    try {
+      const admin = createAdminClient();
+      const oldStoragePath = extractOwnedBikePhotoPath(
+        row.old_photo_path,
+        row.from_user_id
+      );
+      if (admin && oldStoragePath) {
+        const ext = oldStoragePath.split(".").pop()?.toLowerCase() || "webp";
+        const newStoragePath = `${row.to_user_id}/bike-${row.bike_id}-${Date.now()}.${ext}`;
+        const { error: copyError } = await admin.storage
+          .from(BIKE_PHOTOS_BUCKET)
+          .copy(oldStoragePath, newStoragePath);
+        if (!copyError) {
+          const {
+            data: { publicUrl },
+          } = admin.storage.from(BIKE_PHOTOS_BUCKET).getPublicUrl(newStoragePath);
+          const { error: photoUpdateError } = await admin
+            .from("bikes")
+            .update({ photo_path: publicUrl })
+            .eq("id", row.bike_id)
+            .eq("user_id", row.to_user_id);
+          if (!photoUpdateError) {
+            await admin.storage.from(BIKE_PHOTOS_BUCKET).remove([oldStoragePath]);
+          } else {
+            await admin.storage.from(BIKE_PHOTOS_BUCKET).remove([newStoragePath]);
+          }
+        }
+      }
+    } catch (storageErr) {
+      console.warn(
+        "[icibici] No se pudo reubicar la foto de la bicicleta transferida:",
+        storageErr
+      );
+    }
+  }
+
+  if (row.sender_email) {
+    try {
+      const emailPayload = {
+        senderName: row.sender_name || "ciclista",
+        recipientName: row.recipient_name || "Un ciclista de icibici",
+        bikeBrand: row.bike_brand || "Bicicleta",
+        bikeModel: row.bike_model,
+        bikeNickname: row.bike_nickname,
+      };
+      if (row.outcome === "accepted") {
+        await sendBikeTransferAcceptedEmail(row.sender_email, emailPayload);
+      } else if (row.outcome === "rejected") {
+        await sendBikeTransferRejectedEmail(row.sender_email, emailPayload);
+      }
+    } catch (emailErr) {
+      console.warn(
+        "[icibici] No se pudo enviar el correo de respuesta de transferencia:",
+        emailErr
+      );
+    }
+  }
+
+  revalidatePath("/mi-perfil");
+  revalidatePath("/mi-cuenta");
+  return {
+    success:
+      row.outcome === "accepted"
+        ? "Bicicleta aceptada. Ya forma parte de tu cuenta junto con su hoja de vida técnica."
+        : "Transferencia rechazada.",
+  };
+}
+
+export async function cancelBikeTransferAction(
+  transferId: number
+): Promise<BikeTransferActionResult> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { error: "Tu sesión expiró. Vuelve a ingresar." };
+  }
+
+  if (!Number.isInteger(transferId) || transferId <= 0) {
+    return { error: "Identificador de transferencia inválido." };
+  }
+
+  const { error } = await supabase.rpc("cancel_bike_transfer", {
+    p_transfer_id: transferId,
+  });
+
+  if (error) {
+    return {
+      error: error.message || "No pudimos cancelar la transferencia.",
+    };
+  }
+
+  revalidatePath("/mi-perfil");
+  revalidatePath("/mi-cuenta");
+  return { success: "Transferencia cancelada." };
 }

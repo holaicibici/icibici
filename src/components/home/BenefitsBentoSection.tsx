@@ -57,7 +57,7 @@ export function BenefitsBentoSection() {
           className="max-w-4xl text-[2.5rem] font-extrabold leading-[1.08] tracking-tight text-white sm:text-5xl lg:text-[3.5rem] lg:leading-[1.06]"
         />
         <EditorialFade delay={0.1}>
-          <p className="mt-2 font-[family-name:var(--font-display)] text-2xl font-bold tracking-tight text-[#48CAE4] sm:text-3xl lg:text-[2rem]">
+          <p className="mt-2 font-[family-name:var(--font-display)] text-2xl font-bold tracking-tight text-white sm:text-3xl lg:text-[2rem]">
             (y por tu bici)
           </p>
         </EditorialFade>

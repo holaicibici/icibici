@@ -69,6 +69,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"bike_transfers": {
+                  Row: {
+                    "bike_id": number,"created_at": string,"expires_at": string,"from_user_id": string,"id": number,"message": string | null,"responded_at": string | null,"status": string,"to_email": string,"to_user_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "bike_id": number,"created_at"?: string,"expires_at": string,"from_user_id": string,"id"?: never,"message"?: string | null,"responded_at"?: string | null,"status"?: string,"to_email": string,"to_user_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "bike_id"?: number,"created_at"?: string,"expires_at"?: string,"from_user_id"?: string,"id"?: never,"message"?: string | null,"responded_at"?: string | null,"status"?: string,"to_email"?: string,"to_user_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "bike_transfers_bike_id_fkey"
+      columns: ["bike_id"]
+isOneToOne: false
+      referencedRelation: "bikes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "bike_transfers_from_user_id_fkey"
+      columns: ["from_user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "bike_transfers_to_user_id_fkey"
+      columns: ["to_user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"bike_types": {
                   Row: {
                     "description": string,"label": string,"slug": string,"sort_order": number
@@ -482,6 +514,9 @@ isOneToOne: false
               "commission_rate_pct": number,"is_featured": boolean,"workshop_id": number
             }[]
                            },
+"cancel_bike_transfer":
+{ Args: { "p_transfer_id": number }; Returns: undefined
+                           },
 "cancel_booking":
 { Args: { "p_booking_id": number,"p_guest_token"?: string }; Returns: {
               "booking_id": number,"refund_pct": number,"status": string
@@ -518,9 +553,24 @@ isOneToOne: false
 "get_booking_report_by_token":
 { Args: { "p_token": string }; Returns: Json
                            },
+"get_my_bikes_service_history":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "bike_id": number,"booking_id": number,"completed_at": string,"component_reports": Json,"is_previous_owner": boolean,"mechanic_notes": string,"scheduled_date": string,"service_label": string,"workshop_commune_slug": string,"workshop_name": string
+            }[]
+                           },
+"get_my_pending_bike_transfers":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "bike_brake_type": string,"bike_brand": string,"bike_drivetrain_type": string,"bike_id": number,"bike_model": string,"bike_nickname": string,"bike_photo_path": string,"bike_type_slug": string,"completed_services_count": number,"created_at": string,"direction": string,"expires_at": string,"id": number,"message": string,"sender_name": string,"to_email": string
+            }[]
+                           },
 "get_workshop_available_slots":
 { Args: { "p_days"?: number,"p_workshop_id": number }; Returns: {
               "is_available": boolean,"remaining_capacity": number,"slot_date": string,"slot_time": string
+            }[]
+                           },
+"initiate_bike_transfer":
+{ Args: { "p_bike_id": number,"p_message"?: string,"p_recipient_email": string }; Returns: {
+              "bike_brand": string,"bike_model": string,"bike_nickname": string,"bike_type_slug": string,"completed_services_count": number,"expires_at": string,"recipient_email": string,"recipient_name": string,"sender_name": string,"transfer_id": number
             }[]
                            },
 "register_workshop":
@@ -531,6 +581,11 @@ isOneToOne: false
 "reschedule_booking":
 { Args: { "p_booking_id": number,"p_guest_token"?: string,"p_new_date": string,"p_new_time": string }; Returns: {
               "booking_id": number,"reschedule_count": number,"scheduled_date": string,"scheduled_time": string
+            }[]
+                           },
+"respond_bike_transfer":
+{ Args: { "p_accept": boolean,"p_transfer_id": number }; Returns: {
+              "bike_brand": string,"bike_id": number,"bike_model": string,"bike_nickname": string,"from_user_id": string,"old_photo_path": string,"outcome": string,"recipient_name": string,"sender_email": string,"sender_name": string,"to_user_id": string
             }[]
                            },
 "service_disconnect_workshop_mp":

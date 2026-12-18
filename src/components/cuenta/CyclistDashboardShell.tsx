@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
+  ArrowLeftRight,
   ArrowRight,
   Bike,
   Calendar,
@@ -21,12 +22,19 @@ import {
   Settings,
   ShieldCheck,
   Wrench,
+  X,
 } from "lucide-react";
 import { QuickSearchWithSession } from "@/components/cuenta/QuickSearchWithSession";
 import {
+  useBikeTransfersRealtime,
+  type BikeTransferRealtimeNotice,
+} from "@/components/cuenta/useBikeTransfersRealtime";
+import {
   MiPerfilTabs,
   type BikeRecord,
+  type BikeServiceHistoryRecord,
   type ComponentStatusRecord,
+  type PendingBikeTransferRecord,
   type ProfileBookingRecord,
 } from "@/components/perfil/MiPerfilTabs";
 import {
@@ -56,6 +64,8 @@ interface CyclistDashboardShellProps {
   bikes: BikeRecord[];
   componentStatuses: ComponentStatusRecord[];
   bookings: ProfileBookingRecord[];
+  pendingTransfers?: PendingBikeTransferRecord[];
+  bikeServiceHistory?: BikeServiceHistoryRecord[];
 }
 
 function computeInitials(fullName?: string | null, email?: string | null): string {
@@ -94,6 +104,8 @@ export function CyclistDashboardShell({
   bikes,
   componentStatuses,
   bookings,
+  pendingTransfers = [],
+  bikeServiceHistory = [],
 }: CyclistDashboardShellProps) {
   const router = useRouter();
   const [activeView, setActiveView] = React.useState<AccountViewKey>(initialView);
@@ -102,6 +114,41 @@ export function CyclistDashboardShell({
   const [profileDrawerOpen, setProfileDrawerOpen] = React.useState(false);
   const [profileDrawerTab, setProfileDrawerTab] =
     React.useState<ProfileDrawerTab>("perfil");
+  const [liveNotice, setLiveNotice] =
+    React.useState<BikeTransferRealtimeNotice | null>(null);
+  const noticeTimerRef = React.useRef<number | null>(null);
+
+  const dismissLiveNotice = React.useCallback(() => {
+    if (noticeTimerRef.current !== null) {
+      window.clearTimeout(noticeTimerRef.current);
+      noticeTimerRef.current = null;
+    }
+    setLiveNotice(null);
+  }, []);
+
+  const handleTransferNotice = React.useCallback(
+    (notice: BikeTransferRealtimeNotice) => {
+      if (noticeTimerRef.current !== null) {
+        window.clearTimeout(noticeTimerRef.current);
+      }
+      setLiveNotice(notice);
+      noticeTimerRef.current = window.setTimeout(() => {
+        noticeTimerRef.current = null;
+        setLiveNotice(null);
+      }, 7000);
+    },
+    []
+  );
+
+  React.useEffect(() => {
+    return () => {
+      if (noticeTimerRef.current !== null) {
+        window.clearTimeout(noticeTimerRef.current);
+      }
+    };
+  }, []);
+
+  useBikeTransfersRealtime(user.id, handleTransferNotice);
 
   React.useEffect(() => {
     function handleOpenDrawer(e: Event) {
@@ -138,6 +185,9 @@ export function CyclistDashboardShell({
     (b) => !ACTIVE_BOOKING_STATUSES.has(b.status)
   );
   const nextBooking = activeBookings[0] ?? null;
+  const incomingTransfersCount = pendingTransfers.filter(
+    (t) => t.direction === "incoming"
+  ).length;
 
   const effectiveName = (
     sessionUser.fullName ||
@@ -242,28 +292,46 @@ export function CyclistDashboardShell({
                   {!collapsed && <span className="truncate">{item.label}</span>}
                 </span>
 
-                {!collapsed && count !== null && (
-                  <span
-                    className={cn(
-                      "rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums",
-                      isActive
-                        ? "bg-white/20 text-white"
-                        : "bg-[#CAF0F8]/70 text-[#023E8A]"
+                {!collapsed && (
+                  <span className="flex items-center gap-1.5">
+                    {item.key === "bicicletas" && incomingTransfersCount > 0 && (
+                      <span
+                        title={`${incomingTransfersCount} transferencia pendiente por responder`}
+                        className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-extrabold text-[#023E8A] tabular-nums"
+                      >
+                        +{incomingTransfersCount}
+                      </span>
                     )}
-                  >
-                    {count}
+                    {count !== null && (
+                      <span
+                        className={cn(
+                          "rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums",
+                          isActive
+                            ? "bg-white/20 text-white"
+                            : "bg-[#CAF0F8]/70 text-[#023E8A]"
+                        )}
+                      >
+                        {count}
+                      </span>
+                    )}
                   </span>
                 )}
 
-                {collapsed && count !== null && count > 0 && (
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      "absolute right-2 top-2 h-2 w-2 rounded-full",
-                      isActive ? "bg-[#90E0EF]" : "bg-[#0077B6]"
-                    )}
-                  />
-                )}
+                {collapsed &&
+                  ((item.key === "bicicletas" && incomingTransfersCount > 0) ||
+                    (count !== null && count > 0)) && (
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "absolute right-2 top-2 h-2 w-2 rounded-full",
+                        item.key === "bicicletas" && incomingTransfersCount > 0
+                          ? "bg-amber-400"
+                          : isActive
+                            ? "bg-[#90E0EF]"
+                            : "bg-[#0077B6]"
+                      )}
+                    />
+                  )}
               </button>
             );
           })}
@@ -436,6 +504,37 @@ export function CyclistDashboardShell({
                 </div>
               </div>
 
+              {incomingTransfersCount > 0 && (
+                <section className="flex flex-col justify-between gap-4 rounded-3xl border-2 border-[#0077B6]/40 bg-gradient-to-r from-[#EAF7FC] to-white p-5 shadow-[0_10px_28px_rgba(2,62,138,0.08)] sm:flex-row sm:items-center sm:p-6">
+                  <div className="flex items-start gap-3.5">
+                    <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#0077B6] text-white">
+                      <ArrowLeftRight className="h-5 w-5" aria-hidden="true" />
+                    </span>
+                    <div className="space-y-1">
+                      <p className="text-sm font-extrabold text-[#023E8A] sm:text-base">
+                        {incomingTransfersCount === 1
+                          ? "Tienes 1 transferencia de bicicleta pendiente por responder"
+                          : `Tienes ${incomingTransfersCount} transferencias de bicicleta pendientes por responder`}
+                      </p>
+                      <p className="text-xs text-[#4A5872]">
+                        Revisa los detalles de la bicicleta y su hoja de vida técnica para aceptarla o rechazarla.
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => switchView("bicicletas")}
+                    className={cn(
+                      buttonVariants({ variant: "primary", size: "md" }),
+                      "shrink-0 cursor-pointer"
+                    )}
+                  >
+                    Revisar solicitud
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </section>
+              )}
+
               <QuickSearchWithSession
                 bikes={activeBikes}
                 defaultCommune={sessionUser.preferredCommuneSlug ?? ""}
@@ -581,6 +680,8 @@ export function CyclistDashboardShell({
               bikes={bikes}
               componentStatuses={componentStatuses}
               bookings={bookings}
+              pendingTransfers={pendingTransfers}
+              bikeServiceHistory={bikeServiceHistory}
               initialTab={activeView}
             />
           )}
@@ -616,13 +717,23 @@ export function CyclistDashboardShell({
                 )}
                 <span className="relative">
                   <Icon className="h-5 w-5" aria-hidden="true" />
-                  {count !== null && count > 0 && (
+                  {item.key === "bicicletas" && incomingTransfersCount > 0 ? (
                     <span
                       aria-hidden="true"
-                      className="absolute -right-2 -top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#0077B6] px-1 text-[9px] font-bold text-white"
+                      className="absolute -right-2 -top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-400 px-1 text-[9px] font-extrabold text-[#023E8A]"
                     >
-                      {count}
+                      +{incomingTransfersCount}
                     </span>
+                  ) : (
+                    count !== null &&
+                    count > 0 && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute -right-2 -top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#0077B6] px-1 text-[9px] font-bold text-white"
+                      >
+                        {count}
+                      </span>
+                    )
                   )}
                 </span>
                 <span>{item.mobileLabel}</span>
@@ -645,6 +756,75 @@ export function CyclistDashboardShell({
           }));
         }}
       />
+
+      {liveNotice && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={cn(
+            "fixed left-4 right-4 top-4 z-50 mx-auto max-w-md rounded-2xl border bg-white p-4 shadow-[0_18px_45px_rgba(2,62,138,0.2)] lg:left-auto lg:right-6 lg:top-6 lg:mx-0",
+            liveNotice.tone === "success"
+              ? "border-emerald-300"
+              : liveNotice.tone === "warning"
+                ? "border-amber-300"
+                : "border-[#0077B6]/45"
+          )}
+        >
+          <div className="flex items-start gap-3">
+            <span
+              className={cn(
+                "mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl",
+                liveNotice.tone === "success"
+                  ? "bg-emerald-50 text-emerald-700"
+                  : liveNotice.tone === "warning"
+                    ? "bg-amber-50 text-amber-700"
+                    : "bg-[#EAF7FC] text-[#0077B6]"
+              )}
+            >
+              {liveNotice.tone === "success" ? (
+                <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+              ) : liveNotice.tone === "warning" ? (
+                <AlertTriangle className="h-5 w-5" aria-hidden="true" />
+              ) : (
+                <ArrowLeftRight className="h-5 w-5" aria-hidden="true" />
+              )}
+            </span>
+
+            <div className="min-w-0 flex-1 space-y-1">
+              <p className="text-sm font-extrabold text-[#023E8A]">
+                {liveNotice.title}
+              </p>
+              <p className="text-xs leading-relaxed text-[#4A5872]">
+                {liveNotice.description}
+              </p>
+              {liveNotice.actionLabel &&
+                liveNotice.targetView &&
+                activeView !== liveNotice.targetView && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      switchView(liveNotice.targetView!);
+                      dismissLiveNotice();
+                    }}
+                    className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-[#0077B6] hover:text-[#023E8A] underline cursor-pointer"
+                  >
+                    {liveNotice.actionLabel}
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                )}
+            </div>
+
+            <button
+              type="button"
+              onClick={dismissLiveNotice}
+              aria-label="Cerrar notificación"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#4A5872] transition-colors hover:bg-[#F7FBFE] hover:text-[#023E8A] cursor-pointer"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

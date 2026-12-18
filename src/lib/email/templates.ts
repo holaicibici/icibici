@@ -581,3 +581,150 @@ export function buildWorkshopNewBookingEmail(
     text: `Nueva reserva ${input.bookingCode} en ${input.workshopName}.\nRecepción: ${dateLabel} ${timeLabel} hrs\nServicio: ${input.serviceLabel} (${formatClp(input.priceClp)})\nPago: ${formatPaymentStatusLabel(input.paymentStatus)}\nBicicleta: ${bikeTitle} (${bikeTypeLabel}) · Frenos: ${brakeLabel} · Transmisión: ${drivetrainLabel}${input.notes ? `\nComentario: ${input.notes}` : ""}\nCiclista: ${input.customerName} · ${input.customerPhone} · ${input.customerEmail}\nPanel del taller: ${input.panelUrl}`,
   };
 }
+
+function formatTransferBikeLabel(
+  brand: string,
+  model?: string | null,
+  nickname?: string | null
+): string {
+  const base = [brand, model || ""].filter(Boolean).join(" ").trim() || "Bicicleta";
+  return nickname ? `${nickname} (${base})` : base;
+}
+
+function formatExpiryDateLabel(iso: string): string {
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return "7 días";
+  return new Intl.DateTimeFormat("es-CL", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(parsed);
+}
+
+export interface BikeTransferReceivedEmailInput {
+  recipientName: string;
+  senderName: string;
+  bikeBrand: string;
+  bikeModel?: string | null;
+  bikeNickname?: string | null;
+  bikeTypeSlug: string;
+  completedServicesCount: number;
+  message?: string | null;
+  expiresAtIso: string;
+  accountUrl: string;
+}
+
+export function buildBikeTransferReceivedEmail(
+  input: BikeTransferReceivedEmailInput
+): EmailMessageContent {
+  const firstName = input.recipientName.trim().split(/\s+/)[0] || "ciclista";
+  const bikeLabel = formatTransferBikeLabel(
+    input.bikeBrand,
+    input.bikeModel,
+    input.bikeNickname
+  );
+  const bikeTypeLabel = resolveBikeTypeLabel(input.bikeTypeSlug);
+  const expiryLabel = formatExpiryDateLabel(input.expiresAtIso);
+  const historySummary =
+    input.completedServicesCount === 1
+      ? "1 mantención completada en su hoja de vida"
+      : `${input.completedServicesCount} mantenciones completadas en su hoja de vida`;
+
+  const bodyHtml = `
+    <p style="margin:0 0 16px;">Hola <strong>${escapeHtml(firstName)}</strong>, <strong>${escapeHtml(input.senderName)}</strong> quiere transferirte una bicicleta a tu cuenta de icibici.</p>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#F7FBFE;border:1px solid #ADE8F4;border-radius:16px;padding:18px 20px;font-size:14px;">
+      <tr><td style="padding:5px 0;color:#4A5872;">Bicicleta</td><td align="right" style="padding:5px 0;font-weight:800;color:#023E8A;">${escapeHtml(bikeLabel)}</td></tr>
+      <tr><td style="padding:5px 0;color:#4A5872;">Tipo</td><td align="right" style="padding:5px 0;font-weight:600;color:#0B132B;">${escapeHtml(bikeTypeLabel)}</td></tr>
+      <tr><td style="padding:5px 0;color:#4A5872;">Historial técnico</td><td align="right" style="padding:5px 0;font-weight:600;color:#0B132B;">${escapeHtml(historySummary)}</td></tr>
+      <tr><td style="padding:5px 0;color:#4A5872;">Vence el</td><td align="right" style="padding:5px 0;font-weight:600;color:#0B132B;">${escapeHtml(expiryLabel)}</td></tr>
+    </table>
+    ${
+      input.message
+        ? `<div style="margin:16px 0 0;padding:14px 16px;background-color:#FFFFFF;border:1px solid #E6EFF6;border-radius:14px;font-size:13px;color:#0B132B;"><strong>Mensaje de ${escapeHtml(input.senderName)}:</strong> ${escapeHtml(input.message)}</div>`
+        : ""
+    }
+    <p style="margin:18px 0 0;font-size:13px;color:#4A5872;">Al aceptar, la bicicleta pasará a tu sección <strong>Mis bicicletas</strong> junto con su diagnóstico técnico y estado de componentes (sin datos personales ni de pago del dueño anterior).</p>
+  `;
+
+  return {
+    subject: `${input.senderName} te quiere transferir una bicicleta en icibici`,
+    html: renderEmailShell({
+      preheader: `Acepta o rechaza la transferencia de ${bikeLabel} desde tu cuenta.`,
+      badgeText: "Transferencia de bicicleta",
+      title: "Te enviaron una bicicleta",
+      bodyHtml,
+      ctaLabel: "Revisar y responder en mi cuenta",
+      ctaUrl: input.accountUrl,
+      footerNote:
+        "Esta solicitud vence automáticamente a los 7 días si no es respondida.",
+    }),
+    text: `Hola ${firstName}, ${input.senderName} quiere transferirte la bicicleta ${bikeLabel} (${bikeTypeLabel}) con ${historySummary}.\n${input.message ? `Mensaje: ${input.message}\n` : ""}Vence el: ${expiryLabel}.\nAcepta o rechaza desde tu cuenta: ${input.accountUrl}`,
+  };
+}
+
+export interface BikeTransferDecisionEmailInput {
+  senderName: string;
+  recipientName: string;
+  bikeBrand: string;
+  bikeModel?: string | null;
+  bikeNickname?: string | null;
+  accountUrl: string;
+}
+
+export function buildBikeTransferAcceptedEmail(
+  input: BikeTransferDecisionEmailInput
+): EmailMessageContent {
+  const firstName = input.senderName.trim().split(/\s+/)[0] || "ciclista";
+  const bikeLabel = formatTransferBikeLabel(
+    input.bikeBrand,
+    input.bikeModel,
+    input.bikeNickname
+  );
+
+  const bodyHtml = `
+    <p style="margin:0 0 14px;">Hola <strong>${escapeHtml(firstName)}</strong>, <strong>${escapeHtml(input.recipientName)}</strong> aceptó la transferencia de <strong>${escapeHtml(bikeLabel)}</strong>.</p>
+    <p style="margin:0;font-size:14px;color:#4A5872;">La bicicleta y su ficha técnica ya pasaron a la cuenta del nuevo dueño y se retiraron de tu sección <strong>Mis bicicletas</strong>. Tus comprobantes de reservas anteriores siguen disponibles en tu <strong>Historial</strong>.</p>
+  `;
+
+  return {
+    subject: `Transferencia aceptada: ${bikeLabel}`,
+    html: renderEmailShell({
+      preheader: `${input.recipientName} aceptó tu bicicleta ${bikeLabel} en icibici.`,
+      badgeText: "Transferencia aceptada",
+      title: "¡Tu bicicleta fue transferida!",
+      bodyHtml,
+      ctaLabel: "Ir a mi cuenta",
+      ctaUrl: input.accountUrl,
+    }),
+    text: `Hola ${firstName}, ${input.recipientName} aceptó la transferencia de ${bikeLabel}. Ya se retiró de tus bicicletas activas y conservas tus comprobantes en tu Historial: ${input.accountUrl}`,
+  };
+}
+
+export function buildBikeTransferRejectedEmail(
+  input: BikeTransferDecisionEmailInput
+): EmailMessageContent {
+  const firstName = input.senderName.trim().split(/\s+/)[0] || "ciclista";
+  const bikeLabel = formatTransferBikeLabel(
+    input.bikeBrand,
+    input.bikeModel,
+    input.bikeNickname
+  );
+
+  const bodyHtml = `
+    <p style="margin:0 0 14px;">Hola <strong>${escapeHtml(firstName)}</strong>, te avisamos que <strong>${escapeHtml(input.recipientName)}</strong> rechazó la transferencia de <strong>${escapeHtml(bikeLabel)}</strong>.</p>
+    <p style="margin:0;font-size:14px;color:#4A5872;">La bicicleta permanece en tu cuenta con toda su información y vuelve a estar habilitada para editar, agendar o iniciar una nueva transferencia cuando quieras.</p>
+  `;
+
+  return {
+    subject: `Transferencia rechazada: ${bikeLabel}`,
+    html: renderEmailShell({
+      preheader: `${input.recipientName} rechazó la transferencia de ${bikeLabel}.`,
+      badgeText: "Transferencia rechazada",
+      title: "La transferencia no fue aceptada",
+      bodyHtml,
+      ctaLabel: "Ver mis bicicletas",
+      ctaUrl: input.accountUrl,
+    }),
+    text: `Hola ${firstName}, ${input.recipientName} rechazó la transferencia de ${bikeLabel}. Tu bicicleta continúa en tu cuenta: ${input.accountUrl}`,
+  };
+}

@@ -1,6 +1,9 @@
 import { Resend, type Attachment } from "resend";
 import {
   buildBikeReadyQrEmail,
+  buildBikeTransferAcceptedEmail,
+  buildBikeTransferReceivedEmail,
+  buildBikeTransferRejectedEmail,
   buildBookingCancelledEmail,
   buildBookingConfirmedEmail,
   buildBookingReminder24hEmail,
@@ -9,6 +12,8 @@ import {
   buildWorkshopNewBookingEmail,
   injectTestOverrideBanner,
   type BikeReadyQrEmailInput,
+  type BikeTransferDecisionEmailInput,
+  type BikeTransferReceivedEmailInput,
   type BookingCancelledEmailInput,
   type BookingConfirmedEmailInput,
   type BookingReminder24hEmailInput,
@@ -186,5 +191,32 @@ export async function sendWorkshopNewBookingEmail(
 ): Promise<SendEmailResult> {
   const panelUrl = `${getSiteBaseUrl()}/talleres`;
   const msg = buildWorkshopNewBookingEmail({ ...data, panelUrl });
+  return sendTransactionalEmail({ to, ...msg });
+}
+
+export async function sendBikeTransferReceivedEmail(
+  to: string,
+  data: Omit<BikeTransferReceivedEmailInput, "accountUrl">
+): Promise<SendEmailResult> {
+  const accountUrl = `${getSiteBaseUrl()}/mi-cuenta?tab=bicicletas`;
+  const msg = buildBikeTransferReceivedEmail({ ...data, accountUrl });
+  return sendTransactionalEmail({ to, ...msg });
+}
+
+export async function sendBikeTransferAcceptedEmail(
+  to: string,
+  data: Omit<BikeTransferDecisionEmailInput, "accountUrl">
+): Promise<SendEmailResult> {
+  const accountUrl = `${getSiteBaseUrl()}/mi-cuenta?tab=bicicletas`;
+  const msg = buildBikeTransferAcceptedEmail({ ...data, accountUrl });
+  return sendTransactionalEmail({ to, ...msg });
+}
+
+export async function sendBikeTransferRejectedEmail(
+  to: string,
+  data: Omit<BikeTransferDecisionEmailInput, "accountUrl">
+): Promise<SendEmailResult> {
+  const accountUrl = `${getSiteBaseUrl()}/mi-cuenta?tab=bicicletas`;
+  const msg = buildBikeTransferRejectedEmail({ ...data, accountUrl });
   return sendTransactionalEmail({ to, ...msg });
 }

@@ -94,9 +94,9 @@ export function HeroSection() {
               <div className="flex flex-col gap-1.5">
                 <label
                   htmlFor="hero-servicio"
-                  className="flex items-center gap-1.5 text-xs font-semibold text-[#023E8A]"
+                  className="flex items-center gap-1.5 text-sm font-bold text-[#023E8A]"
                 >
-                  <Wrench className="h-3.5 w-3.5 shrink-0 text-[#0077B6]" aria-hidden="true" />
+                  <Wrench className="h-4 w-4 shrink-0 text-[#0077B6]" aria-hidden="true" />
                   Servicio
                 </label>
                 <select
@@ -120,9 +120,9 @@ export function HeroSection() {
               <div className="flex flex-col gap-1.5">
                 <label
                   htmlFor="hero-tipo"
-                  className="flex items-center gap-1.5 text-xs font-semibold text-[#023E8A]"
+                  className="flex items-center gap-1.5 text-sm font-bold text-[#023E8A]"
                 >
-                  <Bike className="h-3.5 w-3.5 shrink-0 text-[#0077B6]" aria-hidden="true" />
+                  <Bike className="h-4 w-4 shrink-0 text-[#0077B6]" aria-hidden="true" />
                   Tipo de bicicleta
                 </label>
                 <select
@@ -142,9 +142,9 @@ export function HeroSection() {
               <div className="flex flex-col gap-1.5">
                 <label
                   htmlFor="hero-ubicacion"
-                  className="flex items-center gap-1.5 text-xs font-semibold text-[#023E8A]"
+                  className="flex items-center gap-1.5 text-sm font-bold text-[#023E8A]"
                 >
-                  <MapPin className="h-3.5 w-3.5 shrink-0 text-[#0077B6]" aria-hidden="true" />
+                  <MapPin className="h-4 w-4 shrink-0 text-[#0077B6]" aria-hidden="true" />
                   Región, comuna o barrio
                 </label>
                 <LocationAutocomplete
