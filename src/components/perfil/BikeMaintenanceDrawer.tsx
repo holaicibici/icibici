@@ -569,7 +569,7 @@ function BikeMaintenanceDrawerInner({
         </div>
 
         {/* Odometer + Usage Condition + Strava-ready bar */}
-        <div className="rounded-2xl bg-[#F7FBFE] p-2.5 sm:p-3 space-y-2">
+        <div className="rounded-2xl bg-[#F7FBFE] p-2.5 sm:p-3">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[#023E8A] text-white">
@@ -692,27 +692,6 @@ function BikeMaintenanceDrawerInner({
               </div>
             </div>
           </div>
-
-          {!isTransferPending && (
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E6EFF6] pt-2">
-              <span className="text-[11px] text-[#4A5872]">
-                Simular o sumar recorrido:
-              </span>
-              <div className="flex items-center gap-1.5">
-                {[50, 150, 500].map((delta) => (
-                  <button
-                    key={delta}
-                    type="button"
-                    disabled={savingSettings}
-                    onClick={() => void persistOdometer(localOdometer + delta)}
-                    className="rounded-lg border border-[#ADE8F4] bg-white px-2.5 py-1 text-[11px] font-bold text-[#0077B6] transition-colors hover:border-[#0077B6] hover:bg-[#EAF7FC] disabled:opacity-50 cursor-pointer tabular-nums"
-                  >
-                    +{delta} km
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
 
         {/* Summary health bar + equipment trigger */}
@@ -955,19 +934,19 @@ function BikeMaintenanceDrawerInner({
                   return (
                     <section
                       key={sys.key}
-                      className="overflow-hidden rounded-2xl border border-[#3350d3] bg-white shadow-[0_2px_10px_rgba(51,80,211,0.08)]"
+                      className="overflow-hidden rounded-2xl border border-[#023E8A] bg-white shadow-[0_2px_10px_rgba(2,62,138,0.08)]"
                     >
                       <button
                         type="button"
                         aria-expanded={isOpen}
                         onClick={() => toggleSystem(sys.key)}
                         className={cn(
-                          "flex w-full items-center justify-between gap-3 bg-[#3350d3] px-3.5 py-2.5 text-left text-white transition-colors hover:bg-[#2942b8] cursor-pointer",
-                          isOpen && "border-b border-[#3350d3]"
+                          "flex w-full items-center justify-between gap-3 bg-[#023E8A] px-3.5 py-2.5 text-left text-white transition-colors hover:bg-[#033270] cursor-pointer",
+                          isOpen && "border-b border-[#023E8A]"
                         )}
                       >
                         <div className="flex min-w-0 flex-wrap items-center gap-2">
-                          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white text-[#3350d3]">
+                          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white text-[#023E8A]">
                             <SystemIcon systemKey={sys.key} />
                           </span>
                           <span className="text-[13px] font-extrabold tracking-tight text-white sm:text-sm">
@@ -993,7 +972,7 @@ function BikeMaintenanceDrawerInner({
                           transition={
                             prefersReduced ? { duration: 0 } : TACTILE_SPRING
                           }
-                          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white text-[#3350d3]"
+                          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white text-[#023E8A]"
                         >
                           <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
                         </motion.span>

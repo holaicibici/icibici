@@ -16,12 +16,14 @@ import {
   CyclistAppFrame,
   type AccountViewKey,
 } from "@/components/cuenta/CyclistAppFrame";
+import { DashboardGarageOverview } from "@/components/cuenta/DashboardGarageOverview";
 import { DashboardWorkshopSearchView } from "@/components/cuenta/DashboardWorkshopSearchView";
 import { QuickSearchWithSession } from "@/components/cuenta/QuickSearchWithSession";
 import {
   useBikeTransfersRealtime,
   type BikeTransferRealtimeNotice,
 } from "@/components/cuenta/useBikeTransfersRealtime";
+import { BikeMaintenanceDrawer } from "@/components/perfil/BikeMaintenanceDrawer";
 import {
   MiPerfilTabs,
   type BikeRecord,
@@ -33,9 +35,7 @@ import {
 import type { ProfileDrawerUser } from "@/components/perfil/ProfileDrawer";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
 import { UserAvatar } from "@/components/ui/UserAvatar";
-import { evaluateBikeMaintenance } from "@/lib/maintenance/wear-engine";
 import {
   ACTIVE_BOOKING_STATUSES,
   BOOKING_STATUS_META,
@@ -90,7 +90,7 @@ export function CyclistDashboardShell({
   const [searchQueryString, setSearchQueryString] =
     React.useState<string>(initialSearchQuery);
   const [sessionUser, setSessionUser] = React.useState<ProfileDrawerUser>(user);
-  const [openMaintenanceBikeId, setOpenMaintenanceBikeId] = React.useState<
+  const [inicioDrawerBikeId, setInicioDrawerBikeId] = React.useState<
     number | null
   >(null);
   const [liveNotice, setLiveNotice] =
@@ -155,48 +155,10 @@ export function CyclistDashboardShell({
   }, []);
 
   const activeBikes = bikes.filter((b) => !b.archived_at);
-  const maintenanceAlerts = React.useMemo(() => {
-    const items: Array<{
-      key: string;
-      bikeId: number;
-      bikeName: string;
-      componentLabel: string;
-      level: "danger" | "warning";
-      statusLabel: string;
-      displayPct: number;
-      remainingText: string;
-    }> = [];
-
-    for (const bike of activeBikes) {
-      const report = evaluateBikeMaintenance(
-        bike,
-        componentStatuses.filter((s) => s.bike_id === bike.id)
-      );
-      const bikeName =
-        bike.nickname || `${bike.brand}${bike.model ? ` ${bike.model}` : ""}`;
-      for (const comp of report.components) {
-        if (comp.level === "danger" || comp.level === "warning") {
-          items.push({
-            key: `${bike.id}-${comp.key}`,
-            bikeId: bike.id,
-            bikeName,
-            componentLabel: comp.label,
-            level: comp.level,
-            statusLabel: comp.statusLabel,
-            displayPct: comp.displayPct,
-            remainingText: comp.remainingText,
-          });
-        }
-      }
-    }
-
-    items.sort((a, b) => {
-      if (a.level !== b.level) return a.level === "danger" ? -1 : 1;
-      return b.displayPct - a.displayPct;
-    });
-
-    return items;
-  }, [activeBikes, componentStatuses]);
+  const inicioDrawerBike =
+    inicioDrawerBikeId !== null
+      ? activeBikes.find((b) => b.id === inicioDrawerBikeId) ?? null
+      : null;
 
   const activeBookings = bookings
     .filter((b) => ACTIVE_BOOKING_STATUSES.has(b.status))
@@ -360,90 +322,55 @@ export function CyclistDashboardShell({
             </section>
           )}
 
-          {maintenanceAlerts.length > 0 ? (
-            <section className="rounded-3xl bg-amber-50/70 p-6 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-amber-900">
-                  <AlertTriangle
-                    className="h-5 w-5 text-amber-600"
-                    aria-hidden="true"
-                  />
-                  <h2 className="text-base font-bold">
-                    Componentes por revisar ({maintenanceAlerts.length})
-                  </h2>
-                </div>
-                {maintenanceAlerts.length > 6 && (
-                  <button
-                    type="button"
-                    onClick={() => switchView("bicicletas")}
-                    className="text-xs font-bold text-[#0077B6] underline hover:text-[#023E8A] cursor-pointer"
-                  >
-                    Ver todos en Mis bicicletas
-                  </button>
-                )}
-              </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {maintenanceAlerts.slice(0, 6).map((alert) => (
-                  <div
-                    key={alert.key}
-                    className="flex flex-col justify-between gap-2.5 rounded-2xl bg-white p-4"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-bold text-[#023E8A]">
-                          {alert.componentLabel}
-                        </p>
-                        <p className="text-xs text-[#4A5872]">
-                          {alert.bikeName} · {alert.remainingText}
-                        </p>
-                      </div>
-                      <Badge
-                        variant={
-                          alert.level === "danger" ? "danger" : "warning"
-                        }
-                        className="shrink-0"
-                      >
-                        {alert.statusLabel}
-                      </Badge>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <Progress
-                        value={alert.displayPct}
-                        tone={alert.level}
-                        size="sm"
-                        aria-label={`Desgaste de ${alert.componentLabel}: ${alert.displayPct}%`}
-                      />
-                      <span className="shrink-0 text-xs font-bold text-[#023E8A] tabular-nums">
-                        {alert.displayPct}%
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setOpenMaintenanceBikeId(alert.bikeId);
-                          switchView("bicicletas");
-                        }}
-                        className="shrink-0 text-xs font-bold text-[#0077B6] underline hover:text-[#023E8A] cursor-pointer"
-                      >
-                        Ver pauta
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
-          ) : (
-            <section className="flex items-center gap-3 rounded-2xl border border-[#ADE8F4] bg-white p-4 text-sm text-[#4A5872]">
-              <CheckCircle2
-                className="h-5 w-5 shrink-0 text-[#0077B6]"
-                aria-hidden="true"
-              />
-              <span>
-                No tienes alertas de componentes pendientes. Tras cada visita
-                al taller, aquí verás el diagnóstico actualizado de tus
-                bicicletas.
-              </span>
-            </section>
-          )}
+          <DashboardGarageOverview
+            bikes={activeBikes}
+            componentStatuses={componentStatuses}
+            bookings={bookings}
+            bikeServiceHistory={bikeServiceHistory}
+            pendingTransfers={pendingTransfers}
+            defaultCommuneSlug={sessionUser.preferredCommuneSlug}
+            onOpenMaintenance={(bikeId) => setInicioDrawerBikeId(bikeId)}
+            onNavigateSearch={openWorkshopSearch}
+            onSwitchView={switchView}
+          />
+
+          <BikeMaintenanceDrawer
+            bike={inicioDrawerBike}
+            componentStatuses={
+              inicioDrawerBike
+                ? componentStatuses.filter(
+                    (s) => s.bike_id === inicioDrawerBike.id
+                  )
+                : []
+            }
+            bikeServiceHistory={
+              inicioDrawerBike
+                ? bikeServiceHistory.filter(
+                    (h) => h.bike_id === inicioDrawerBike.id
+                  )
+                : []
+            }
+            defaultCommuneSlug={
+              sessionUser.preferredCommuneSlug ?? "providencia"
+            }
+            isTransferPending={
+              inicioDrawerBike
+                ? pendingTransfers.some(
+                    (t) =>
+                      t.bike_id === inicioDrawerBike.id &&
+                      t.direction === "outgoing"
+                  )
+                : false
+            }
+            open={inicioDrawerBike !== null}
+            onOpenChange={(open) => {
+              if (!open) setInicioDrawerBikeId(null);
+            }}
+            onNavigateSearch={(params) => {
+              setInicioDrawerBikeId(null);
+              openWorkshopSearch(params);
+            }}
+          />
         </>
       ) : activeView === "buscar" ? (
         <DashboardWorkshopSearchView
@@ -463,10 +390,6 @@ export function CyclistDashboardShell({
           pendingTransfers={pendingTransfers}
           bikeServiceHistory={bikeServiceHistory}
           initialTab={activeView}
-          initialMaintenanceBikeId={openMaintenanceBikeId}
-          onConsumeInitialMaintenanceBikeId={() =>
-            setOpenMaintenanceBikeId(null)
-          }
           onNavigateSearch={openWorkshopSearch}
         />
       )}

@@ -360,7 +360,7 @@ export function CyclistAppFrame({
             aria-label="Abrir Mi perfil"
             title={collapsed ? `${effectiveName} · Mi perfil` : undefined}
             className={cn(
-              "flex w-full items-center rounded-2xl border border-[#ADE8F4]/80 bg-[#F7FBFE] p-2 text-left transition-colors hover:border-[#0077B6] hover:bg-[#CAF0F8]/35 cursor-pointer",
+              "flex w-full items-center rounded-2xl p-2 text-left transition-colors hover:bg-[#F7FBFE] cursor-pointer",
               collapsed ? "justify-center" : "gap-2.5"
             )}
           >
