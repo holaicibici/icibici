@@ -541,7 +541,7 @@ function BikeMaintenanceDrawerInner({
               )}
             </div>
             <div className="min-w-0">
-              <DrawerTitle className="truncate text-lg sm:text-xl">
+              <DrawerTitle className="truncate text-xl sm:text-2xl">
                 {bikeTitle}
               </DrawerTitle>
               <DrawerDescription className="flex flex-wrap items-center gap-1.5 text-xs">
@@ -934,22 +934,19 @@ function BikeMaintenanceDrawerInner({
                   return (
                     <section
                       key={sys.key}
-                      className="overflow-hidden rounded-2xl border border-[#023E8A] bg-white shadow-[0_2px_10px_rgba(2,62,138,0.08)]"
+                      className="overflow-hidden rounded-2xl bg-[#023E8A] shadow-[0_4px_14px_rgba(2,62,138,0.14)]"
                     >
                       <button
                         type="button"
                         aria-expanded={isOpen}
                         onClick={() => toggleSystem(sys.key)}
-                        className={cn(
-                          "flex w-full items-center justify-between gap-3 bg-[#023E8A] px-3.5 py-2.5 text-left text-white transition-colors hover:bg-[#033270] cursor-pointer",
-                          isOpen && "border-b border-[#023E8A]"
-                        )}
+                        className="flex w-full items-center justify-between gap-3 bg-[#023E8A] px-3.5 py-3 text-left text-white transition-colors hover:bg-[#033270] cursor-pointer"
                       >
-                        <div className="flex min-w-0 flex-wrap items-center gap-2">
-                          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white text-[#023E8A]">
+                        <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+                          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-[#023E8A]">
                             <SystemIcon systemKey={sys.key} />
                           </span>
-                          <span className="text-[13px] font-extrabold tracking-tight text-white sm:text-sm">
+                          <span className="text-base font-extrabold tracking-tight text-white sm:text-lg">
                             {sys.label}
                           </span>
                           <span className="rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-bold text-white tabular-nums">
@@ -998,7 +995,7 @@ function BikeMaintenanceDrawerInner({
                             }}
                             className="overflow-hidden"
                           >
-                            <div className="space-y-2 bg-white p-2.5 sm:p-3">
+                            <div className="space-y-2.5 bg-[#023E8A] px-3 pb-3 pt-1 sm:px-3.5 sm:pb-3.5">
                               {sys.components.map((item) => {
                                 const isLogging = loggingKey === item.key;
                                 const isBusy = busyComponentKey === item.key;
@@ -1012,12 +1009,12 @@ function BikeMaintenanceDrawerInner({
                                   <article
                                     key={item.key}
                                     className={cn(
-                                      "space-y-2 rounded-xl border border-l-[3.5px] bg-white px-3 py-2.5 shadow-[0_1px_3px_rgba(2,62,138,0.06)] transition-colors",
+                                      "space-y-2 rounded-xl border-l-[5px] bg-white px-3 py-2.5 shadow-[0_2px_8px_rgba(11,19,43,0.16)]",
                                       item.level === "danger"
-                                        ? "border-rose-200 border-l-rose-600 bg-rose-50/20"
+                                        ? "border-l-rose-600"
                                         : item.level === "warning"
-                                          ? "border-amber-200 border-l-amber-500 bg-amber-50/20"
-                                          : "border-[#CBE6F2] border-l-emerald-500"
+                                          ? "border-l-amber-500"
+                                          : "border-l-emerald-500"
                                     )}
                                   >
                                     {/* Banda superior: Título + frecuencia + badge */}
@@ -1049,7 +1046,7 @@ function BikeMaintenanceDrawerInner({
 
                                       <Badge
                                         variant={getLevelBadgeVariant(item.level)}
-                                        className="shrink-0 gap-1 px-2 py-0.5 text-[11px] whitespace-nowrap"
+                                        className="shrink-0 gap-1 border-0 px-2.5 py-0.5 text-[11px] whitespace-nowrap"
                                       >
                                         <LevelIcon level={item.level} />
                                         {item.statusLabel}
@@ -1098,8 +1095,8 @@ function BikeMaintenanceDrawerInner({
                                       <Progress
                                         value={item.displayPct}
                                         tone={item.level}
-                                        size="sm"
-                                        className="flex-1"
+                                        size="md"
+                                        className="h-3 flex-1"
                                         aria-label={`Desgaste de ${item.label}: ${item.displayPct}%`}
                                       />
                                       <span className="w-9 shrink-0 text-right text-xs font-extrabold text-[#023E8A] tabular-nums">
@@ -1223,7 +1220,7 @@ function BikeMaintenanceDrawerInner({
                                             aria-label={
                                               isLogging
                                                 ? `Cancelar registro de ${item.label}`
-                                                : `Marcar ${item.label} como hecha por tu cuenta`
+                                                : `Registrar mantención propia de ${item.label}`
                                             }
                                             onClick={() => {
                                               if (isLogging) {
@@ -1244,7 +1241,7 @@ function BikeMaintenanceDrawerInner({
                                               className="h-3 w-3 text-[#0077B6]"
                                               aria-hidden="true"
                                             />
-                                            {isLogging ? "Cancelar" : "Marcar hecha"}
+                                            {isLogging ? "Cancelar" : "Mantención propia"}
                                           </button>
 
                                           {item.canUndoCyclistLog && (
