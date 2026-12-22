@@ -45,14 +45,14 @@ isOneToOne: false
                   ]
                 },"bike_component_statuses": {
                   Row: {
-                    "bike_id": number,"checked_at": string,"component_key": string,"component_label": string,"id": number,"note": string | null,"status": string,"user_id": string,"workshop_name": string | null
+                    "action_performed": string | null,"bike_id": number,"checked_at": string,"component_key": string,"component_label": string,"id": number,"last_serviced_at": string | null,"last_serviced_km": number | null,"note": string | null,"source": string,"status": string,"user_id": string,"workshop_name": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "bike_id": number,"checked_at"?: string,"component_key": string,"component_label": string,"id"?: never,"note"?: string | null,"status": string,"user_id": string,"workshop_name"?: string | null
+                    "action_performed"?: string | null,"bike_id": number,"checked_at"?: string,"component_key": string,"component_label": string,"id"?: never,"last_serviced_at"?: string | null,"last_serviced_km"?: number | null,"note"?: string | null,"source"?: string,"status": string,"user_id": string,"workshop_name"?: string | null
                   }
                   Update: {
-                    "bike_id"?: number,"checked_at"?: string,"component_key"?: string,"component_label"?: string,"id"?: never,"note"?: string | null,"status"?: string,"user_id"?: string,"workshop_name"?: string | null
+                    "action_performed"?: string | null,"bike_id"?: number,"checked_at"?: string,"component_key"?: string,"component_label"?: string,"id"?: never,"last_serviced_at"?: string | null,"last_serviced_km"?: number | null,"note"?: string | null,"source"?: string,"status"?: string,"user_id"?: string,"workshop_name"?: string | null
                   }
                   Relationships: [
                     {
@@ -117,14 +117,14 @@ isOneToOne: false
                   ]
                 },"bikes": {
                   Row: {
-                    "archived_at": string | null,"bike_type_slug": string,"brake_type": string,"brand": string,"created_at": string,"drivetrain_type": string,"id": number,"model": string | null,"nickname": string | null,"odometer_km": number | null,"photo_path": string | null,"strava_gear_id": string | null,"updated_at": string,"user_id": string
+                    "archived_at": string | null,"bike_type_slug": string,"brake_type": string,"brand": string,"created_at": string,"drivetrain_type": string,"equipment_flags": NonNullable<Json>,"id": number,"maintenance_baseline_km": number,"maintenance_started_at": string,"model": string | null,"nickname": string | null,"odometer_km": number | null,"odometer_source": string,"odometer_updated_at": string | null,"photo_path": string | null,"strava_gear_id": string | null,"updated_at": string,"usage_condition": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "archived_at"?: string | null,"bike_type_slug": string,"brake_type"?: string,"brand": string,"created_at"?: string,"drivetrain_type"?: string,"id"?: never,"model"?: string | null,"nickname"?: string | null,"odometer_km"?: number | null,"photo_path"?: string | null,"strava_gear_id"?: string | null,"updated_at"?: string,"user_id": string
+                    "archived_at"?: string | null,"bike_type_slug": string,"brake_type"?: string,"brand": string,"created_at"?: string,"drivetrain_type"?: string,"equipment_flags"?: NonNullable<Json>,"id"?: never,"maintenance_baseline_km"?: number,"maintenance_started_at"?: string,"model"?: string | null,"nickname"?: string | null,"odometer_km"?: number | null,"odometer_source"?: string,"odometer_updated_at"?: string | null,"photo_path"?: string | null,"strava_gear_id"?: string | null,"updated_at"?: string,"usage_condition"?: string,"user_id": string
                   }
                   Update: {
-                    "archived_at"?: string | null,"bike_type_slug"?: string,"brake_type"?: string,"brand"?: string,"created_at"?: string,"drivetrain_type"?: string,"id"?: never,"model"?: string | null,"nickname"?: string | null,"odometer_km"?: number | null,"photo_path"?: string | null,"strava_gear_id"?: string | null,"updated_at"?: string,"user_id"?: string
+                    "archived_at"?: string | null,"bike_type_slug"?: string,"brake_type"?: string,"brand"?: string,"created_at"?: string,"drivetrain_type"?: string,"equipment_flags"?: NonNullable<Json>,"id"?: never,"maintenance_baseline_km"?: number,"maintenance_started_at"?: string,"model"?: string | null,"nickname"?: string | null,"odometer_km"?: number | null,"odometer_source"?: string,"odometer_updated_at"?: string | null,"photo_path"?: string | null,"strava_gear_id"?: string | null,"updated_at"?: string,"usage_condition"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {

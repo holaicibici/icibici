@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { BIKE_TYPES, COMMUNES } from "@/lib/catalog";
+import { VALID_EQUIPMENT_FLAG_KEYS } from "@/lib/maintenance/schedule-catalog";
 import {
   sendBikeTransferAcceptedEmail,
   sendBikeTransferReceivedEmail,
@@ -103,7 +104,30 @@ const VALID_BIKE_TYPE_SLUGS = new Set(BIKE_TYPES.map((b) => b.slug));
 const VALID_COMMUNE_SLUGS = new Set(COMMUNES.map((c) => c.slug));
 const VALID_BRAKE_TYPES = new Set(["mecanico", "hidraulico", "no_se"]);
 const VALID_DRIVETRAIN_TYPES = new Set(["mecanica", "electronica", "no_se"]);
+const VALID_USAGE_CONDITIONS = new Set(["normal", "severo"]);
+const VALID_MAINTENANCE_ACTIONS = new Set(["inspeccion", "servicio", "cambio"]);
 const VALID_NOTIFICATION_CHANNELS = new Set(["email", "whatsapp", "both"]);
+const MAX_ODOMETER_KM = 500_000;
+
+export interface BikeMaintenanceActionResult {
+  error?: string;
+  success?: string;
+}
+
+function parseOptionalOdometerKm(
+  raw: string
+): { value: number | null; error?: string } {
+  const trimmed = raw.trim();
+  if (!trimmed) return { value: null };
+  const parsed = Number(trimmed);
+  if (!Number.isInteger(parsed) || parsed < 0 || parsed > MAX_ODOMETER_KM) {
+    return {
+      value: null,
+      error: `Ingresa un kilometraje válido (número entero entre 0 y ${MAX_ODOMETER_KM.toLocaleString("es-CL")} km).`,
+    };
+  }
+  return { value: parsed };
+}
 
 export async function updateProfileAction(
   _prevState: ProfileActionState,
@@ -425,8 +449,17 @@ export async function saveBikeAction(
   const bikeTypeSlug = String(formData.get("bike_type_slug") ?? "").trim();
   const brakeRaw = String(formData.get("brake_type") ?? "no_se").trim();
   const drivetrainRaw = String(formData.get("drivetrain_type") ?? "no_se").trim();
+  const usageConditionRaw = String(formData.get("usage_condition") ?? "normal").trim();
+  const hasOdometerField = formData.has("odometer_km");
+  const odometerParsed = hasOdometerField
+    ? parseOptionalOdometerKm(String(formData.get("odometer_km") ?? ""))
+    : { value: null };
   const photoEntry = formData.get("photo");
   const removePhoto = String(formData.get("remove_photo") ?? "") === "1";
+
+  if (odometerParsed.error) {
+    return { error: odometerParsed.error };
+  }
 
   const photoFile =
     photoEntry instanceof File && photoEntry.size > 0 ? photoEntry : null;
@@ -453,6 +486,9 @@ export async function saveBikeAction(
   const drivetrainType = VALID_DRIVETRAIN_TYPES.has(drivetrainRaw)
     ? drivetrainRaw
     : "no_se";
+  const usageCondition = VALID_USAGE_CONDITIONS.has(usageConditionRaw)
+    ? usageConditionRaw
+    : "normal";
 
   const payload = {
     brand,
@@ -461,6 +497,7 @@ export async function saveBikeAction(
     bike_type_slug: bikeTypeSlug,
     brake_type: brakeType,
     drivetrain_type: drivetrainType,
+    usage_condition: usageCondition,
   };
 
   async function uploadBikePhoto(
@@ -499,7 +536,7 @@ export async function saveBikeAction(
 
     const { data: existingBike, error: fetchError } = await supabase
       .from("bikes")
-      .select("id, photo_path")
+      .select("id, photo_path, odometer_km")
       .eq("id", bikeId)
       .eq("user_id", user.id)
       .maybeSingle();
@@ -524,9 +561,22 @@ export async function saveBikeAction(
       uploaded = uploadResult;
     }
 
-    const updatePayload: typeof payload & { photo_path?: string | null } = {
+    const updatePayload: typeof payload & {
+      photo_path?: string | null;
+      odometer_km?: number;
+      odometer_source?: string;
+      odometer_updated_at?: string;
+    } = {
       ...payload,
     };
+    if (hasOdometerField) {
+      const nextOdometerKm = odometerParsed.value ?? 0;
+      if (nextOdometerKm !== (existingBike.odometer_km ?? 0)) {
+        updatePayload.odometer_km = nextOdometerKm;
+        updatePayload.odometer_source = "manual";
+        updatePayload.odometer_updated_at = new Date().toISOString();
+      }
+    }
     if (uploaded) {
       updatePayload.photo_path = uploaded.publicUrl;
     } else if (removePhoto) {
@@ -569,10 +619,18 @@ export async function saveBikeAction(
     uploaded = uploadResult;
   }
 
+  const nowIso = new Date().toISOString();
+  const hasInitialOdometer = odometerParsed.value !== null;
+
   const { error } = await supabase.from("bikes").insert({
     ...payload,
     user_id: user.id,
     photo_path: uploaded?.publicUrl ?? null,
+    odometer_km: hasInitialOdometer ? odometerParsed.value : 0,
+    odometer_source: "manual",
+    odometer_updated_at: hasInitialOdometer ? nowIso : null,
+    maintenance_started_at: nowIso,
+    maintenance_baseline_km: 0,
   });
 
   if (error) {
@@ -865,4 +923,221 @@ export async function cancelBikeTransferAction(
   revalidatePath("/mi-perfil");
   revalidatePath("/mi-cuenta");
   return { success: "Transferencia cancelada." };
+}
+
+export async function updateBikeMaintenanceSettingsAction(input: {
+  bikeId: number;
+  odometerKm?: number;
+  usageCondition?: "normal" | "severo";
+  equipmentFlags?: Record<string, boolean>;
+}): Promise<BikeMaintenanceActionResult> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { error: "Tu sesión expiró. Vuelve a ingresar para guardar cambios." };
+  }
+
+  if (!Number.isInteger(input.bikeId) || input.bikeId <= 0) {
+    return { error: "Identificador de bicicleta inválido." };
+  }
+
+  if (await hasPendingBikeTransfer(supabase, input.bikeId)) {
+    return {
+      error:
+        "Esta bicicleta tiene una transferencia pendiente y no puede editarse ahora.",
+    };
+  }
+
+  const updatePayload: {
+    odometer_km?: number;
+    odometer_source?: string;
+    odometer_updated_at?: string;
+    usage_condition?: string;
+    equipment_flags?: Record<string, boolean>;
+  } = {};
+
+  if (input.odometerKm !== undefined) {
+    if (
+      !Number.isInteger(input.odometerKm) ||
+      input.odometerKm < 0 ||
+      input.odometerKm > MAX_ODOMETER_KM
+    ) {
+      return {
+        error: `Ingresa un kilometraje entre 0 y ${MAX_ODOMETER_KM.toLocaleString("es-CL")} km.`,
+      };
+    }
+    updatePayload.odometer_km = input.odometerKm;
+    updatePayload.odometer_source = "manual";
+    updatePayload.odometer_updated_at = new Date().toISOString();
+  }
+
+  if (input.usageCondition !== undefined) {
+    if (!VALID_USAGE_CONDITIONS.has(input.usageCondition)) {
+      return { error: "Condición de uso inválida." };
+    }
+    updatePayload.usage_condition = input.usageCondition;
+  }
+
+  if (input.equipmentFlags !== undefined) {
+    const cleanFlags: Record<string, boolean> = {};
+    for (const [key, val] of Object.entries(input.equipmentFlags)) {
+      if (VALID_EQUIPMENT_FLAG_KEYS.has(key) && typeof val === "boolean") {
+        cleanFlags[key] = val;
+      }
+    }
+    updatePayload.equipment_flags = cleanFlags;
+  }
+
+  if (Object.keys(updatePayload).length === 0) {
+    return { success: "Sin cambios por guardar." };
+  }
+
+  const { error } = await supabase
+    .from("bikes")
+    .update(updatePayload)
+    .eq("id", input.bikeId)
+    .eq("user_id", user.id);
+
+  if (error) {
+    return {
+      error: "No pudimos actualizar la configuración de la pauta. Inténtalo nuevamente.",
+    };
+  }
+
+  revalidatePath("/mi-cuenta");
+  return { success: "Configuración de pauta actualizada." };
+}
+
+export async function logBikeComponentMaintenanceAction(input: {
+  bikeId: number;
+  componentKey: string;
+  componentLabel: string;
+  actionPerformed: "cambio" | "servicio" | "inspeccion";
+  note?: string;
+}): Promise<BikeMaintenanceActionResult> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { error: "Tu sesión expiró. Vuelve a ingresar para registrar la mantención." };
+  }
+
+  if (!Number.isInteger(input.bikeId) || input.bikeId <= 0) {
+    return { error: "Identificador de bicicleta inválido." };
+  }
+
+  const componentKey = input.componentKey.trim();
+  const componentLabel = input.componentLabel.trim();
+  if (!componentKey || !componentLabel) {
+    return { error: "Falta identificar el componente." };
+  }
+
+  if (!VALID_MAINTENANCE_ACTIONS.has(input.actionPerformed)) {
+    return { error: "Tipo de mantención inválido." };
+  }
+
+  const cleanNote = input.note?.trim().slice(0, 240) || null;
+
+  const { data: bike, error: bikeError } = await supabase
+    .from("bikes")
+    .select("id, odometer_km")
+    .eq("id", input.bikeId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (bikeError || !bike) {
+    return { error: "No encontramos esa bicicleta en tu cuenta." };
+  }
+
+  if (await hasPendingBikeTransfer(supabase, input.bikeId)) {
+    return {
+      error:
+        "Esta bicicleta tiene una transferencia pendiente y no admite cambios ahora.",
+    };
+  }
+
+  const nowIso = new Date().toISOString();
+  const currentKm = Math.max(0, bike.odometer_km ?? 0);
+
+  const { error } = await supabase.from("bike_component_statuses").upsert(
+    {
+      bike_id: input.bikeId,
+      user_id: user.id,
+      component_key: componentKey,
+      component_label: componentLabel,
+      status: "bien",
+      note: cleanNote,
+      workshop_name: null,
+      source: "cyclist",
+      action_performed: input.actionPerformed,
+      last_serviced_km: currentKm,
+      last_serviced_at: nowIso,
+      checked_at: nowIso,
+    },
+    { onConflict: "bike_id,component_key" }
+  );
+
+  if (error) {
+    return {
+      error: "No pudimos registrar la mantención de esta pieza. Inténtalo nuevamente.",
+    };
+  }
+
+  revalidatePath("/mi-cuenta");
+  return {
+    success:
+      input.actionPerformed === "cambio"
+        ? `${componentLabel}: cambio registrado.`
+        : `${componentLabel}: mantención registrada.`,
+  };
+}
+
+export async function resetCyclistComponentLogAction(input: {
+  bikeId: number;
+  componentKey: string;
+}): Promise<BikeMaintenanceActionResult> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { error: "Tu sesión expiró. Vuelve a ingresar." };
+  }
+
+  if (!Number.isInteger(input.bikeId) || input.bikeId <= 0) {
+    return { error: "Identificador de bicicleta inválido." };
+  }
+
+  const componentKey = input.componentKey.trim();
+  if (!componentKey) {
+    return { error: "Identificador de pieza inválido." };
+  }
+
+  if (await hasPendingBikeTransfer(supabase, input.bikeId)) {
+    return {
+      error:
+        "Esta bicicleta tiene una transferencia pendiente y no admite cambios ahora.",
+    };
+  }
+
+  const { error } = await supabase
+    .from("bike_component_statuses")
+    .delete()
+    .eq("bike_id", input.bikeId)
+    .eq("user_id", user.id)
+    .eq("component_key", componentKey)
+    .eq("source", "cyclist");
+
+  if (error) {
+    return { error: "No pudimos deshacer el registro manual." };
+  }
+
+  revalidatePath("/mi-cuenta");
+  return { success: "Registro manual eliminado." };
 }

@@ -45,7 +45,9 @@ import {
 } from "@/components/perfil/ProfileDrawer";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
 import { UserAvatar } from "@/components/ui/UserAvatar";
+import { evaluateBikeMaintenance } from "@/lib/maintenance/wear-engine";
 import {
   ACTIVE_BOOKING_STATUSES,
   BOOKING_STATUS_META,
@@ -114,6 +116,9 @@ export function CyclistDashboardShell({
   const [profileDrawerOpen, setProfileDrawerOpen] = React.useState(false);
   const [profileDrawerTab, setProfileDrawerTab] =
     React.useState<ProfileDrawerTab>("perfil");
+  const [openMaintenanceBikeId, setOpenMaintenanceBikeId] = React.useState<
+    number | null
+  >(null);
   const [liveNotice, setLiveNotice] =
     React.useState<BikeTransferRealtimeNotice | null>(null);
   const noticeTimerRef = React.useRef<number | null>(null);
@@ -175,9 +180,48 @@ export function CyclistDashboardShell({
   );
 
   const activeBikes = bikes.filter((b) => !b.archived_at);
-  const alerts = componentStatuses.filter(
-    (s) => s.status === "cambiar_ahora" || s.status === "revisar_pronto"
-  );
+  const maintenanceAlerts = React.useMemo(() => {
+    const items: Array<{
+      key: string;
+      bikeId: number;
+      bikeName: string;
+      componentLabel: string;
+      level: "danger" | "warning";
+      statusLabel: string;
+      displayPct: number;
+      remainingText: string;
+    }> = [];
+
+    for (const bike of activeBikes) {
+      const report = evaluateBikeMaintenance(
+        bike,
+        componentStatuses.filter((s) => s.bike_id === bike.id)
+      );
+      const bikeName =
+        bike.nickname || `${bike.brand}${bike.model ? ` ${bike.model}` : ""}`;
+      for (const comp of report.components) {
+        if (comp.level === "danger" || comp.level === "warning") {
+          items.push({
+            key: `${bike.id}-${comp.key}`,
+            bikeId: bike.id,
+            bikeName,
+            componentLabel: comp.label,
+            level: comp.level,
+            statusLabel: comp.statusLabel,
+            displayPct: comp.displayPct,
+            remainingText: comp.remainingText,
+          });
+        }
+      }
+    }
+
+    items.sort((a, b) => {
+      if (a.level !== b.level) return a.level === "danger" ? -1 : 1;
+      return b.displayPct - a.displayPct;
+    });
+
+    return items;
+  }, [activeBikes, componentStatuses]);
   const activeBookings = bookings
     .filter((b) => ACTIVE_BOOKING_STATUSES.has(b.status))
     .sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at));
@@ -616,56 +660,75 @@ export function CyclistDashboardShell({
                 </section>
               )}
 
-              {alerts.length > 0 ? (
+              {maintenanceAlerts.length > 0 ? (
                 <section className="rounded-3xl border border-amber-200 bg-amber-50/70 p-6 space-y-3">
-                  <div className="flex items-center gap-2 text-amber-900">
-                    <AlertTriangle
-                      className="h-5 w-5 text-amber-600"
-                      aria-hidden="true"
-                    />
-                    <h2 className="text-base font-bold">
-                      Componentes por revisar ({alerts.length})
-                    </h2>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-amber-900">
+                      <AlertTriangle
+                        className="h-5 w-5 text-amber-600"
+                        aria-hidden="true"
+                      />
+                      <h2 className="text-base font-bold">
+                        Componentes por revisar ({maintenanceAlerts.length})
+                      </h2>
+                    </div>
+                    {maintenanceAlerts.length > 6 && (
+                      <button
+                        type="button"
+                        onClick={() => switchView("bicicletas")}
+                        className="text-xs font-bold text-[#0077B6] underline hover:text-[#023E8A] cursor-pointer"
+                      >
+                        Ver todos en Mis bicicletas
+                      </button>
+                    )}
                   </div>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    {alerts.map((alert) => {
-                      const bike = activeBikes.find(
-                        (b) => b.id === alert.bike_id
-                      );
-                      const bikeName = bike
-                        ? bike.nickname ||
-                          `${bike.brand}${bike.model ? ` ${bike.model}` : ""}`
-                        : "Tu bicicleta";
-                      return (
-                        <div
-                          key={alert.id}
-                          className="flex items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-white p-4"
-                        >
-                          <div>
-                            <p className="text-sm font-bold text-[#023E8A]">
-                              {alert.component_label}
+                    {maintenanceAlerts.slice(0, 6).map((alert) => (
+                      <div
+                        key={alert.key}
+                        className="flex flex-col justify-between gap-2.5 rounded-2xl border border-amber-200 bg-white p-4"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-bold text-[#023E8A]">
+                              {alert.componentLabel}
                             </p>
                             <p className="text-xs text-[#4A5872]">
-                              {bikeName}
-                              {alert.workshop_name
-                                ? ` · ${alert.workshop_name}`
-                                : ""}
+                              {alert.bikeName} · {alert.remainingText}
                             </p>
                           </div>
                           <Badge
                             variant={
-                              alert.status === "cambiar_ahora"
-                                ? "danger"
-                                : "warning"
+                              alert.level === "danger" ? "danger" : "warning"
                             }
+                            className="shrink-0"
                           >
-                            {alert.status === "cambiar_ahora"
-                              ? "Cambiar ahora"
-                              : "Revisar pronto"}
+                            {alert.statusLabel}
                           </Badge>
                         </div>
-                      );
-                    })}
+                        <div className="flex items-center gap-3">
+                          <Progress
+                            value={alert.displayPct}
+                            tone={alert.level}
+                            size="sm"
+                            aria-label={`Desgaste de ${alert.componentLabel}: ${alert.displayPct}%`}
+                          />
+                          <span className="shrink-0 text-xs font-bold text-[#023E8A] tabular-nums">
+                            {alert.displayPct}%
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenMaintenanceBikeId(alert.bikeId);
+                              switchView("bicicletas");
+                            }}
+                            className="shrink-0 text-xs font-bold text-[#0077B6] underline hover:text-[#023E8A] cursor-pointer"
+                          >
+                            Ver pauta
+                          </button>
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 </section>
               ) : (
@@ -693,6 +756,10 @@ export function CyclistDashboardShell({
               pendingTransfers={pendingTransfers}
               bikeServiceHistory={bikeServiceHistory}
               initialTab={activeView}
+              initialMaintenanceBikeId={openMaintenanceBikeId}
+              onConsumeInitialMaintenanceBikeId={() =>
+                setOpenMaintenanceBikeId(null)
+              }
             />
           )}
         </div>

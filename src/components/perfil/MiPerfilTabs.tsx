@@ -12,10 +12,11 @@ import {
   CalendarCheck,
   Camera,
   Check,
-  ChevronDown,
+  ClipboardList,
   Clock,
   Cog,
   Disc,
+  Gauge,
   History,
   Loader2,
   Pencil,
@@ -46,6 +47,9 @@ import {
 import { optimizeBikePhotoImage } from "@/lib/media/bike-photo-optimizer";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { SegmentedHealthBar } from "@/components/ui/progress";
+import { BikeMaintenanceDrawer } from "@/components/perfil/BikeMaintenanceDrawer";
+import { evaluateBikeMaintenance } from "@/lib/maintenance/wear-engine";
 import { cn } from "@/lib/utils";
 import {
   archiveBikeAction,
@@ -68,6 +72,15 @@ export interface BikeRecord {
   drivetrain_type: string;
   photo_path: string | null;
   archived_at: string | null;
+  odometer_km?: number | null;
+  odometer_source?: string | null;
+  odometer_updated_at?: string | null;
+  usage_condition?: string | null;
+  maintenance_started_at?: string | null;
+  maintenance_baseline_km?: number | null;
+  equipment_flags?: Record<string, unknown> | null;
+  strava_gear_id?: string | null;
+  created_at?: string | null;
 }
 
 export interface ComponentStatusRecord {
@@ -79,6 +92,10 @@ export interface ComponentStatusRecord {
   note: string | null;
   workshop_name: string | null;
   checked_at: string;
+  source?: string | null;
+  last_serviced_km?: number | null;
+  last_serviced_at?: string | null;
+  action_performed?: string | null;
 }
 
 export interface ProfileBookingRecord {
@@ -152,6 +169,8 @@ interface MiPerfilTabsProps {
   initialTab: PerfilTabKey;
   controlledTab?: PerfilTabKey;
   hideTabBar?: boolean;
+  initialMaintenanceBikeId?: number | null;
+  onConsumeInitialMaintenanceBikeId?: () => void;
 }
 
 const TRANSFER_BLOCKING_STATUSES: ReadonlySet<string> = new Set([
@@ -687,6 +706,55 @@ function BikeFormModal({
               </select>
             </div>
           </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="bike-odometer"
+                className="text-xs font-bold uppercase tracking-wide text-[#023E8A]"
+              >
+                Kilometraje actual (opcional)
+              </label>
+              <input
+                id="bike-odometer"
+                name="odometer_km"
+                type="number"
+                min={0}
+                max={500000}
+                step={1}
+                defaultValue={
+                  bike && bike.odometer_km !== null && bike.odometer_km !== undefined
+                    ? String(bike.odometer_km)
+                    : ""
+                }
+                placeholder="Ej. 0 (parte hoy)"
+                className="h-11 w-full rounded-xl border border-[#ADE8F4] bg-[#F7FBFE] px-3.5 text-sm text-[#0B132B] tabular-nums"
+              />
+              <p className="text-[11px] text-[#4A5872]">
+                Si no lo sabes, déjalo vacío y la pauta partirá desde hoy.
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="bike-usage-condition"
+                className="text-xs font-bold uppercase tracking-wide text-[#023E8A]"
+              >
+                Condición de uso
+              </label>
+              <select
+                id="bike-usage-condition"
+                name="usage_condition"
+                defaultValue={
+                  bike?.usage_condition === "severo" ? "severo" : "normal"
+                }
+                className="h-11 w-full rounded-xl border border-[#ADE8F4] bg-[#F7FBFE] px-3 text-sm text-[#0B132B]"
+              >
+                <option value="normal">Normal</option>
+                <option value="severo">Severo (lluvia, barro, carga o carrera)</option>
+              </select>
+            </div>
+          </div>
           </div>
 
           <div className="flex shrink-0 items-center justify-end gap-3 border-t border-[#E6EFF6] bg-white px-6 py-4 sm:px-7">
@@ -913,6 +981,8 @@ export function MiPerfilTabs({
   initialTab,
   controlledTab,
   hideTabBar = false,
+  initialMaintenanceBikeId = null,
+  onConsumeInitialMaintenanceBikeId,
 }: MiPerfilTabsProps) {
   const router = useRouter();
   const [activeTab, setActiveTab] = React.useState<PerfilTabKey>(initialTab);
@@ -921,7 +991,9 @@ export function MiPerfilTabs({
   const [editingBike, setEditingBike] = React.useState<BikeRecord | null>(null);
   const [transferringBike, setTransferringBike] =
     React.useState<BikeRecord | null>(null);
-  const [expandedBikeId, setExpandedBikeId] = React.useState<number | null>(null);
+  const [maintenanceBikeId, setMaintenanceBikeId] = React.useState<number | null>(
+    null
+  );
   const [showArchived, setShowArchived] = React.useState(false);
   const [lastArchivedBike, setLastArchivedBike] = React.useState<{
     id: number;
@@ -935,6 +1007,16 @@ export function MiPerfilTabs({
     null
   );
   const [historyBikeFilter, setHistoryBikeFilter] = React.useState<string>("all");
+
+  const activeMaintenanceBikeId =
+    initialMaintenanceBikeId ?? maintenanceBikeId;
+  const activeMaintenanceBike = React.useMemo(
+    () =>
+      activeMaintenanceBikeId !== null
+        ? bikes.find((b) => b.id === activeMaintenanceBikeId) ?? null
+        : null,
+    [activeMaintenanceBikeId, bikes]
+  );
 
   const activeBikes = bikes.filter((b) => !b.archived_at);
   const archivedBikes = bikes.filter((b) => Boolean(b.archived_at));
@@ -1263,7 +1345,7 @@ export function MiPerfilTabs({
                 Mis bicicletas ({activeBikes.length})
               </h2>
               <p className="text-sm text-[#4A5872]">
-                El estado de los componentes se actualiza cuando un taller cierra tu servicio.
+                Controla el desgaste de cada pieza según kilometraje, tiempo y revisiones de taller.
               </p>
             </div>
             <Button
@@ -1462,16 +1544,7 @@ export function MiPerfilTabs({
                   BIKE_TYPES.find((t) => t.slug === bike.bike_type_slug)?.label ??
                   bike.bike_type_slug;
                 const statuses = componentStatuses.filter((s) => s.bike_id === bike.id);
-                const bikeHistory = bikeServiceHistory.filter(
-                  (h) => h.bike_id === bike.id
-                );
-                const urgentCount = statuses.filter(
-                  (s) => s.status === "cambiar_ahora"
-                ).length;
-                const soonCount = statuses.filter(
-                  (s) => s.status === "revisar_pronto"
-                ).length;
-                const isExpanded = expandedBikeId === bike.id;
+                const report = evaluateBikeMaintenance(bike, statuses);
                 const bikeTitle = formatBikeDisplayTitle(bike);
                 const outgoingTransfer = outgoingTransfersByBikeId.get(bike.id);
                 const isTransferPending = Boolean(outgoingTransfer);
@@ -1525,18 +1598,16 @@ export function MiPerfilTabs({
                                 Transferencia pendiente
                               </Badge>
                             )}
-                            {urgentCount > 0 ? (
+                            {report.summary.dangerCount > 0 ? (
                               <Badge variant="danger">
-                                {urgentCount} componente por cambiar
+                                {report.summary.dangerCount} por cambiar
                               </Badge>
-                            ) : soonCount > 0 ? (
+                            ) : report.summary.warningCount > 0 ? (
                               <Badge variant="warning">
-                                {soonCount} por revisar pronto
+                                {report.summary.warningCount} por revisar
                               </Badge>
-                            ) : statuses.length > 0 ? (
-                              <Badge variant="success">Componentes al día</Badge>
                             ) : (
-                              <Badge variant="outline">Sin revisión todavía</Badge>
+                              <Badge variant="success">Pauta al día</Badge>
                             )}
                           </div>
 
@@ -1594,25 +1665,75 @@ export function MiPerfilTabs({
                               {DRIVETRAIN_LABELS[bike.drivetrain_type] ??
                                 bike.drivetrain_type}
                             </span>
+
+                            <span aria-hidden="true" className="text-[#ADE8F4]">
+                              ·
+                            </span>
+
+                            <span className="inline-flex items-center gap-1 font-medium text-[#0B132B] tabular-nums">
+                              <Gauge
+                                className="h-3.5 w-3.5 text-[#0077B6]"
+                                aria-hidden="true"
+                              />
+                              {report.odometerKm.toLocaleString("es-CL")} km ·{" "}
+                              {report.usageCondition === "severo"
+                                ? "Uso severo"
+                                : "Uso normal"}
+                            </span>
+                          </div>
+
+                          <div className="mt-2 space-y-1.5 rounded-2xl border border-[#E6EFF6] bg-[#F7FBFE] px-3.5 py-2.5">
+                            <SegmentedHealthBar
+                              okCount={report.summary.okCount}
+                              warningCount={report.summary.warningCount}
+                              dangerCount={report.summary.dangerCount}
+                            />
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#4A5872]">
+                              <div className="flex flex-wrap items-center gap-2.5 tabular-nums">
+                                <span className="inline-flex items-center gap-1 font-semibold text-emerald-800">
+                                  <span
+                                    aria-hidden="true"
+                                    className="h-2 w-2 rounded-full bg-emerald-500"
+                                  />
+                                  {report.summary.okCount} al día
+                                </span>
+                                {report.summary.warningCount > 0 && (
+                                  <span className="inline-flex items-center gap-1 font-semibold text-amber-900">
+                                    <span
+                                      aria-hidden="true"
+                                      className="h-2 w-2 rounded-full bg-amber-500"
+                                    />
+                                    {report.summary.warningCount} revisar
+                                  </span>
+                                )}
+                                {report.summary.dangerCount > 0 && (
+                                  <span className="inline-flex items-center gap-1 font-semibold text-rose-800">
+                                    <span
+                                      aria-hidden="true"
+                                      className="h-2 w-2 rounded-full bg-rose-600"
+                                    />
+                                    {report.summary.dangerCount} urgente
+                                    {report.summary.dangerCount > 1 ? "s" : ""}
+                                  </span>
+                                )}
+                              </div>
+                              <span className="font-medium text-[#023E8A]">
+                                {report.nextVisit.summaryText}
+                              </span>
+                            </div>
                           </div>
 
                           <div className="flex flex-wrap items-center gap-2 pt-2">
                             <button
                               type="button"
-                              aria-expanded={isExpanded}
-                              onClick={() =>
-                                setExpandedBikeId(isExpanded ? null : bike.id)
-                              }
-                              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#0077B6]/35 bg-white px-3.5 py-2 text-xs font-bold text-[#023E8A] shadow-[0_2px_8px_rgba(2,62,138,0.06)] transition-colors hover:border-[#0077B6] hover:bg-[#F7FBFE]"
+                              onClick={() => setMaintenanceBikeId(bike.id)}
+                              className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-[#0077B6]/40 bg-[#EAF7FC]/80 px-3.5 py-2 text-xs font-bold text-[#023E8A] shadow-[0_2px_8px_rgba(2,62,138,0.06)] transition-colors hover:border-[#0077B6] hover:bg-[#CAF0F8]/70"
                             >
-                              <ChevronDown
-                                className={cn(
-                                  "h-3.5 w-3.5 text-[#0077B6] transition-transform",
-                                  isExpanded && "rotate-180"
-                                )}
+                              <ClipboardList
+                                className="h-3.5 w-3.5 text-[#0077B6]"
                                 aria-hidden="true"
                               />
-                              Estado e historial
+                              Ver pauta de mantención
                             </button>
 
                             <Button
@@ -1713,134 +1834,6 @@ export function MiPerfilTabs({
                         )}
                       </div>
                     </div>
-
-                    {isExpanded && (
-                      <div className="space-y-5 rounded-2xl border border-[#E6EFF6] bg-[#F7FBFE] p-4">
-                        <div className="space-y-2.5">
-                          <p className="text-xs font-bold uppercase tracking-wider text-[#023E8A]">
-                            Estado de componentes
-                          </p>
-                          {statuses.length === 0 ? (
-                            <p className="text-xs text-[#4A5872]">
-                              Esta bicicleta aún no tiene revisiones registradas en talleres icibici. Cuando completes una atención, aquí aparecerán sus componentes en tres niveles: Bien, Revisar pronto o Cambiar ahora.
-                            </p>
-                          ) : (
-                            <div className="space-y-2">
-                              {statuses.map((item) => (
-                                <div
-                                  key={item.id}
-                                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3.5 py-2.5 text-xs"
-                                >
-                                  <div>
-                                    <p className="font-bold text-[#023E8A]">
-                                      {item.component_label}
-                                    </p>
-                                    {item.workshop_name && (
-                                      <p className="text-[11px] text-[#4A5872]">
-                                        Revisado en {item.workshop_name}
-                                      </p>
-                                    )}
-                                  </div>
-                                  <Badge
-                                    variant={
-                                      item.status === "cambiar_ahora"
-                                        ? "danger"
-                                        : item.status === "revisar_pronto"
-                                          ? "warning"
-                                          : "success"
-                                    }
-                                  >
-                                    {item.status === "cambiar_ahora"
-                                      ? "Cambiar ahora"
-                                      : item.status === "revisar_pronto"
-                                        ? "Revisar pronto"
-                                        : "Bien"}
-                                  </Badge>
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-
-                        <div className="space-y-2.5 border-t border-[#E6EFF6] pt-4">
-                          <p className="text-xs font-bold uppercase tracking-wider text-[#023E8A]">
-                            Hoja de vida de mantenciones ({bikeHistory.length})
-                          </p>
-                          {bikeHistory.length === 0 ? (
-                            <p className="text-xs text-[#4A5872]">
-                              Aún no registra mantenciones completadas en talleres icibici.
-                            </p>
-                          ) : (
-                            <div className="space-y-2.5">
-                              {bikeHistory.map((visit) => {
-                                const visitCommune =
-                                  COMMUNES.find(
-                                    (c) => c.slug === visit.workshop_commune_slug
-                                  )?.label ?? visit.workshop_commune_slug;
-                                return (
-                                  <div
-                                    key={visit.booking_id}
-                                    className="space-y-2 rounded-xl border border-[#E6EFF6] bg-white p-3.5 text-xs"
-                                  >
-                                    <div className="flex flex-wrap items-center justify-between gap-2">
-                                      <div className="flex flex-wrap items-center gap-2">
-                                        <span className="font-bold text-[#023E8A]">
-                                          {visit.service_label}
-                                        </span>
-                                        {visit.is_previous_owner && (
-                                          <Badge variant="ice">
-                                            Dueño anterior
-                                          </Badge>
-                                        )}
-                                      </div>
-                                      <span className="text-[11px] font-medium text-[#4A5872]">
-                                        {formatBookingDate(visit.scheduled_date)}
-                                      </span>
-                                    </div>
-
-                                    <p className="text-[11px] text-[#4A5872]">
-                                      {visit.workshop_name}
-                                      {visitCommune ? ` · ${visitCommune}` : ""}
-                                    </p>
-
-                                    {visit.mechanic_notes && (
-                                      <p className="rounded-lg bg-[#F7FBFE] px-2.5 py-2 text-[11px] text-[#0B132B]">
-                                        <strong>Nota del mecánico:</strong>{" "}
-                                        {visit.mechanic_notes}
-                                      </p>
-                                    )}
-
-                                    {visit.component_reports.length > 0 && (
-                                      <div className="flex flex-wrap gap-1.5 pt-0.5">
-                                        {visit.component_reports.map((rep, idx) => (
-                                          <Badge
-                                            key={`${visit.booking_id}-${idx}`}
-                                            variant={
-                                              rep.status === "cambiar_ahora"
-                                                ? "danger"
-                                                : rep.status === "revisar_pronto"
-                                                  ? "warning"
-                                                  : "success"
-                                            }
-                                          >
-                                            {rep.component_label}:{" "}
-                                            {rep.status === "cambiar_ahora"
-                                              ? "Cambiar"
-                                              : rep.status === "revisar_pronto"
-                                                ? "Revisar"
-                                                : "Bien"}
-                                          </Badge>
-                                        ))}
-                                      </div>
-                                    )}
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    )}
                   </article>
                 );
               })}
@@ -2038,6 +2031,37 @@ export function MiPerfilTabs({
           }}
         />
       )}
+
+      <BikeMaintenanceDrawer
+        bike={activeMaintenanceBike}
+        componentStatuses={
+          activeMaintenanceBike
+            ? componentStatuses.filter(
+                (s) => s.bike_id === activeMaintenanceBike.id
+              )
+            : []
+        }
+        bikeServiceHistory={
+          activeMaintenanceBike
+            ? bikeServiceHistory.filter(
+                (h) => h.bike_id === activeMaintenanceBike.id
+              )
+            : []
+        }
+        defaultCommuneSlug={defaultCommune}
+        isTransferPending={
+          activeMaintenanceBike
+            ? outgoingTransfersByBikeId.has(activeMaintenanceBike.id)
+            : false
+        }
+        open={Boolean(activeMaintenanceBike)}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) {
+            setMaintenanceBikeId(null);
+            onConsumeInitialMaintenanceBikeId?.();
+          }
+        }}
+      />
     </section>
   );
 }

@@ -63,14 +63,14 @@ async function MiCuentaContent({ searchParams }: MiCuentaPageProps) {
     supabase
       .from("bikes")
       .select(
-        "id, nickname, brand, model, bike_type_slug, brake_type, drivetrain_type, photo_path, archived_at"
+        "id, nickname, brand, model, bike_type_slug, brake_type, drivetrain_type, photo_path, archived_at, odometer_km, odometer_source, odometer_updated_at, usage_condition, maintenance_started_at, maintenance_baseline_km, equipment_flags, strava_gear_id, created_at"
       )
       .eq("user_id", user.id)
       .order("created_at", { ascending: false }),
     supabase
       .from("bike_component_statuses")
       .select(
-        "id, bike_id, component_key, component_label, status, note, workshop_name, checked_at"
+        "id, bike_id, component_key, component_label, status, note, workshop_name, checked_at, source, last_serviced_km, last_serviced_at, action_performed"
       )
       .eq("user_id", user.id),
     supabase
@@ -206,7 +206,15 @@ async function MiCuentaContent({ searchParams }: MiCuentaPageProps) {
         avatarUrl: profile?.avatar_url || metaAvatar || null,
         role: profile?.role ?? "cyclist",
       }}
-      bikes={bikeRows ?? []}
+      bikes={(bikeRows ?? []).map((b) => ({
+        ...b,
+        equipment_flags:
+          b.equipment_flags &&
+          typeof b.equipment_flags === "object" &&
+          !Array.isArray(b.equipment_flags)
+            ? (b.equipment_flags as Record<string, unknown>)
+            : {},
+      }))}
       componentStatuses={statusRows ?? []}
       bookings={bookings}
       pendingTransfers={pendingTransfers}
