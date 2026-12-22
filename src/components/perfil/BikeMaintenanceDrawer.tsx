@@ -14,18 +14,26 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
+  CircleDot,
   Clock,
+  Cog,
+  Compass,
+  Disc,
   Gauge,
+  Hand,
   History,
   Info,
   Loader2,
   RotateCcw,
+  Shield,
   ShieldCheck,
+  Sliders,
   SlidersHorizontal,
   Sparkles,
   UserCheck,
   Wrench,
   X,
+  Zap,
 } from "lucide-react";
 import { EDITORIAL_EASE, TACTILE_SPRING } from "@/components/motion/presets";
 import {
@@ -50,6 +58,7 @@ import {
   SELF_CARE_ITEMS,
   VISIT_CYCLES,
   type EquipmentFlagKey,
+  type MaintenanceSystemKey,
   type UsageCondition,
 } from "@/lib/maintenance/schedule-catalog";
 import {
@@ -183,6 +192,36 @@ function LevelIcon({ level, className }: { level: WearLevel; className?: string 
     return <AlertTriangle className={cn("h-3.5 w-3.5 shrink-0", className)} aria-hidden="true" />;
   }
   return <CheckCircle2 className={cn("h-3.5 w-3.5 shrink-0", className)} aria-hidden="true" />;
+}
+
+function SystemIcon({
+  systemKey,
+  className,
+}: {
+  systemKey: MaintenanceSystemKey;
+  className?: string;
+}) {
+  const cls = cn("h-3.5 w-3.5 shrink-0", className);
+  switch (systemKey) {
+    case "transmision":
+      return <Cog className={cls} aria-hidden="true" />;
+    case "frenos":
+      return <Disc className={cls} aria-hidden="true" />;
+    case "ruedas":
+      return <CircleDot className={cls} aria-hidden="true" />;
+    case "suspension":
+      return <Sliders className={cls} aria-hidden="true" />;
+    case "direccion_cuadro":
+      return <Compass className={cls} aria-hidden="true" />;
+    case "contacto":
+      return <Hand className={cls} aria-hidden="true" />;
+    case "sistema_electrico":
+      return <Zap className={cls} aria-hidden="true" />;
+    case "seguridad_urbana":
+      return <Shield className={cls} aria-hidden="true" />;
+    default:
+      return <Wrench className={cls} aria-hidden="true" />;
+  }
 }
 
 function formatRuleCadence(
@@ -453,10 +492,12 @@ function BikeMaintenanceDrawerInner({
   }
 
   const bookingBaseQuery = `tipo=${encodeURIComponent(bike.bike_type_slug)}&comuna=${encodeURIComponent(defaultCommuneSlug)}&bici=${bike.id}`;
+  const pendingAlertsCount =
+    report.summary.dangerCount + report.summary.warningCount;
 
   return (
     <>
-      <DrawerHeader className="shrink-0 space-y-3 bg-white pb-3.5">
+      <DrawerHeader className="shrink-0 space-y-2.5 bg-white py-3">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <div className="relative h-12 w-16 shrink-0 overflow-hidden rounded-xl border border-[#ADE8F4] bg-[#EAF7FC]">
@@ -504,7 +545,7 @@ function BikeMaintenanceDrawerInner({
         </div>
 
         {/* Odometer + Usage Condition + Strava-ready bar */}
-        <div className="rounded-2xl border border-[#ADE8F4] bg-[#F7FBFE] p-3 sm:p-3.5 space-y-2.5">
+        <div className="rounded-2xl bg-[#F7FBFE] p-2.5 sm:p-3 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[#023E8A] text-white">
@@ -890,19 +931,25 @@ function BikeMaintenanceDrawerInner({
                   return (
                     <section
                       key={sys.key}
-                      className="overflow-hidden rounded-2xl border border-[#ADE8F4] bg-white"
+                      className="overflow-hidden rounded-2xl border border-[#ADE8F4] bg-white shadow-[0_2px_10px_rgba(2,62,138,0.04)]"
                     >
                       <button
                         type="button"
                         aria-expanded={isOpen}
                         onClick={() => toggleSystem(sys.key)}
-                        className="flex w-full items-center justify-between gap-3 bg-[#F7FBFE] px-4 py-3 text-left transition-colors hover:bg-[#EAF7FC] cursor-pointer"
+                        className={cn(
+                          "flex w-full items-center justify-between gap-3 bg-[#EAF7FC] px-3.5 py-2.5 text-left transition-colors hover:bg-[#DCF1FA] cursor-pointer",
+                          isOpen && "border-b border-[#ADE8F4]"
+                        )}
                       >
                         <div className="flex min-w-0 flex-wrap items-center gap-2">
-                          <span className="text-sm font-extrabold text-[#023E8A]">
+                          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#ADE8F4] bg-white text-[#0077B6]">
+                            <SystemIcon systemKey={sys.key} />
+                          </span>
+                          <span className="text-[13px] font-extrabold tracking-tight text-[#023E8A] sm:text-sm">
                             {sys.label}
                           </span>
-                          <span className="text-[11px] font-semibold text-[#4A5872] tabular-nums">
+                          <span className="rounded-full border border-[#ADE8F4]/80 bg-white px-2 py-0.5 text-[11px] font-bold text-[#023E8A] tabular-nums">
                             {sys.components.length}
                           </span>
                           {sys.dangerCount > 0 && (
@@ -948,7 +995,7 @@ function BikeMaintenanceDrawerInner({
                             }}
                             className="overflow-hidden"
                           >
-                            <div className="divide-y divide-[#E6EFF6]">
+                            <div className="space-y-2 bg-white p-2.5 sm:p-3">
                               {sys.components.map((item) => {
                                 const isLogging = loggingKey === item.key;
                                 const isBusy = busyComponentKey === item.key;
@@ -959,44 +1006,47 @@ function BikeMaintenanceDrawerInner({
                                     item.level === "warning");
 
                                 return (
-                                  <div
+                                  <article
                                     key={item.key}
-                                    className="space-y-2.5 p-4"
+                                    className={cn(
+                                      "space-y-2 rounded-xl border border-l-[3.5px] bg-white px-3 py-2.5 shadow-[0_1px_3px_rgba(2,62,138,0.06)] transition-colors",
+                                      item.level === "danger"
+                                        ? "border-rose-200 border-l-rose-600 bg-rose-50/20"
+                                        : item.level === "warning"
+                                          ? "border-amber-200 border-l-amber-500 bg-amber-50/20"
+                                          : "border-[#CBE6F2] border-l-emerald-500"
+                                    )}
                                   >
-                                    <div className="flex flex-wrap items-start justify-between gap-2">
-                                      <div className="min-w-0 flex-1 space-y-0.5">
-                                        <div className="flex items-center gap-1.5">
-                                          <p className="text-sm font-bold text-[#023E8A]">
-                                            {item.label}
-                                          </p>
-                                          <button
-                                            type="button"
-                                            aria-label={`Ver detalle técnico de ${item.label}`}
-                                            aria-expanded={isInfoOpen}
-                                            onClick={() =>
-                                              setExpandedInfoKey(
-                                                isInfoOpen ? null : item.key
-                                              )
-                                            }
-                                            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[#0077B6] transition-colors hover:bg-[#EAF7FC] cursor-pointer"
-                                          >
-                                            <Info
-                                              className="h-3.5 w-3.5"
-                                              aria-hidden="true"
-                                            />
-                                          </button>
-                                        </div>
-                                        <p className="text-[11px] text-[#4A5872]">
-                                          {item.recommendedActionLabel} cada{" "}
-                                          <strong className="text-[#0B132B]">
-                                            {item.intervalSummary}
-                                          </strong>
-                                        </p>
+                                    {/* Banda superior: Título + frecuencia + badge */}
+                                    <div className="flex items-start justify-between gap-2">
+                                      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1">
+                                        <h4 className="text-[13px] font-extrabold leading-tight text-[#023E8A] sm:text-sm">
+                                          {item.label}
+                                        </h4>
+                                        <span className="rounded-md bg-[#F1F7FB] px-1.5 py-0.5 text-[10px] font-semibold text-[#4A5872] whitespace-nowrap">
+                                          Cada {item.intervalSummary}
+                                        </span>
+                                        <button
+                                          type="button"
+                                          aria-label={`Ver detalle técnico de ${item.label}`}
+                                          aria-expanded={isInfoOpen}
+                                          onClick={() =>
+                                            setExpandedInfoKey(
+                                              isInfoOpen ? null : item.key
+                                            )
+                                          }
+                                          className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[#0077B6] transition-colors hover:bg-[#EAF7FC] cursor-pointer"
+                                        >
+                                          <Info
+                                            className="h-3.5 w-3.5"
+                                            aria-hidden="true"
+                                          />
+                                        </button>
                                       </div>
 
                                       <Badge
                                         variant={getLevelBadgeVariant(item.level)}
-                                        className="shrink-0 gap-1 px-2.5 py-0.5 text-[11px]"
+                                        className="shrink-0 gap-1 px-2 py-0.5 text-[11px] whitespace-nowrap"
                                       >
                                         <LevelIcon level={item.level} />
                                         {item.statusLabel}
@@ -1004,7 +1054,7 @@ function BikeMaintenanceDrawerInner({
                                     </div>
 
                                     {isInfoOpen && (
-                                      <div className="space-y-1.5 rounded-xl border border-[#ADE8F4]/80 bg-[#F7FBFE] p-3 text-xs text-[#0B132B]">
+                                      <div className="space-y-1.5 rounded-lg border border-[#ADE8F4]/80 bg-[#F7FBFE] px-2.5 py-2 text-xs text-[#0B132B]">
                                         <p className="leading-relaxed">
                                           {item.checkDescription}
                                         </p>
@@ -1040,11 +1090,26 @@ function BikeMaintenanceDrawerInner({
                                       </div>
                                     )}
 
-                                    <div className="space-y-1.5">
-                                      <div className="flex items-center justify-between gap-2 text-xs">
+                                    {/* Banda de desgaste: barra + % en una sola línea */}
+                                    <div className="flex items-center gap-2.5">
+                                      <Progress
+                                        value={item.displayPct}
+                                        tone={item.level}
+                                        size="sm"
+                                        className="flex-1"
+                                        aria-label={`Desgaste de ${item.label}: ${item.displayPct}%`}
+                                      />
+                                      <span className="w-9 shrink-0 text-right text-xs font-extrabold text-[#023E8A] tabular-nums">
+                                        {item.displayPct}%
+                                      </span>
+                                    </div>
+
+                                    {/* Banda inferior: restante + origen + acciones compactas */}
+                                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 text-[11px]">
+                                      <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[#4A5872]">
                                         <span
                                           className={cn(
-                                            "font-semibold",
+                                            "font-bold",
                                             item.level === "danger"
                                               ? "text-rose-800"
                                               : item.level === "warning"
@@ -1054,127 +1119,124 @@ function BikeMaintenanceDrawerInner({
                                         >
                                           {item.remainingText}
                                         </span>
-                                        <span className="font-bold text-[#023E8A] tabular-nums">
-                                          {item.displayPct}%
+                                        <span aria-hidden="true" className="text-[#ADE8F4]">
+                                          ·
                                         </span>
-                                      </div>
-                                      <Progress
-                                        value={item.displayPct}
-                                        tone={item.level}
-                                        aria-label={`Desgaste de ${item.label}: ${item.displayPct}%`}
-                                      />
-                                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#4A5872]">
                                         <span className="inline-flex items-center gap-1">
                                           {item.matchedStatus?.source ===
                                           "workshop" ? (
                                             <ShieldCheck
-                                              className="h-3.5 w-3.5 text-[#0077B6]"
+                                              className="h-3 w-3 shrink-0 text-[#0077B6]"
                                               aria-hidden="true"
                                             />
                                           ) : item.matchedStatus?.source ===
                                             "cyclist" ? (
                                             <UserCheck
-                                              className="h-3.5 w-3.5 text-emerald-700"
+                                              className="h-3 w-3 shrink-0 text-emerald-700"
                                               aria-hidden="true"
                                             />
                                           ) : (
                                             <Clock
-                                              className="h-3.5 w-3.5 text-[#0077B6]/70"
+                                              className="h-3 w-3 shrink-0 text-[#0077B6]/70"
                                               aria-hidden="true"
                                             />
                                           )}
-                                          {item.provenanceLabel}
-                                          {item.matchedStatus?.checked_at
-                                            ? ` · ${formatShortDate(item.matchedStatus.checked_at)}`
-                                            : ""}
-                                        </span>
-                                        <span className="tabular-nums">
-                                          {formatKmNumber(item.elapsedKm)} recorridos
+                                          <span>
+                                            {item.matchedStatus
+                                              ? item.provenanceLabel
+                                              : `${formatKmNumber(item.elapsedKm)} km`}
+                                            {item.matchedStatus?.checked_at
+                                              ? ` (${formatShortDate(item.matchedStatus.checked_at)})`
+                                              : ""}
+                                          </span>
                                         </span>
                                       </div>
+
+                                      {!isTransferPending && (
+                                        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                                          {showBookBtn && (
+                                            <Link
+                                              href={`/buscar?servicio=${encodeURIComponent(item.bookingServiceSlug)}&${bookingBaseQuery}&pauta=1&pieza=${encodeURIComponent(item.key)}`}
+                                              className={cn(
+                                                buttonVariants({
+                                                  variant:
+                                                    item.level === "danger"
+                                                      ? "primary"
+                                                      : "outline",
+                                                  size: "sm",
+                                                }),
+                                                "min-h-8 px-2.5 text-[11px] sm:min-h-7"
+                                              )}
+                                            >
+                                              <CalendarPlus
+                                                className="h-3 w-3"
+                                                aria-hidden="true"
+                                              />
+                                              {formatServiceShortName(
+                                                item.bookingServiceSlug
+                                              )}
+                                            </Link>
+                                          )}
+
+                                          <button
+                                            type="button"
+                                            disabled={isBusy}
+                                            aria-label={
+                                              isLogging
+                                                ? `Cancelar registro de ${item.label}`
+                                                : `Registrar mantención o cambio de ${item.label}`
+                                            }
+                                            onClick={() => {
+                                              if (isLogging) {
+                                                setLoggingKey(null);
+                                              } else {
+                                                setLoggingKey(item.key);
+                                                setLogActionType(
+                                                  item.replaceRule
+                                                    ? "cambio"
+                                                    : "servicio"
+                                                );
+                                                setLogNote("");
+                                              }
+                                            }}
+                                            className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[#CBE6F2] bg-[#F7FBFE] px-2 text-[11px] font-bold text-[#023E8A] transition-colors hover:border-[#0077B6] hover:bg-[#EAF7FC] cursor-pointer sm:min-h-7"
+                                          >
+                                            <Check
+                                              className="h-3 w-3 text-[#0077B6]"
+                                              aria-hidden="true"
+                                            />
+                                            {isLogging ? "Cancelar" : "Registrar"}
+                                          </button>
+
+                                          {item.canUndoCyclistLog && (
+                                            <button
+                                              type="button"
+                                              disabled={isBusy}
+                                              onClick={() =>
+                                                void handleUndoLog(item)
+                                              }
+                                              className="inline-flex min-h-8 items-center gap-1 rounded-lg px-1.5 text-[11px] font-semibold text-[#4A5872] underline hover:text-rose-700 cursor-pointer sm:min-h-7"
+                                            >
+                                              <RotateCcw
+                                                className="h-3 w-3"
+                                                aria-hidden="true"
+                                              />
+                                              Deshacer
+                                            </button>
+                                          )}
+                                        </div>
+                                      )}
                                     </div>
 
                                     {item.matchedStatus?.note && (
-                                      <p className="rounded-xl bg-[#EAF7FC]/65 px-3 py-2 text-[11px] text-[#0B132B]">
+                                      <p className="rounded-lg bg-[#EAF7FC]/65 px-2.5 py-1.5 text-[11px] text-[#0B132B]">
                                         <strong>Nota:</strong>{" "}
                                         {item.matchedStatus.note}
                                       </p>
                                     )}
 
-                                    {!isTransferPending && (
-                                      <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                                        {showBookBtn && (
-                                          <Link
-                                            href={`/buscar?servicio=${encodeURIComponent(item.bookingServiceSlug)}&${bookingBaseQuery}`}
-                                            className={cn(
-                                              buttonVariants({
-                                                variant:
-                                                  item.level === "danger"
-                                                    ? "primary"
-                                                    : "outline",
-                                                size: "sm",
-                                              }),
-                                              "min-h-9 px-3 text-xs"
-                                            )}
-                                          >
-                                            <CalendarPlus
-                                              className="h-3.5 w-3.5"
-                                              aria-hidden="true"
-                                            />
-                                            {formatServiceShortName(
-                                              item.bookingServiceSlug
-                                            )}
-                                          </Link>
-                                        )}
-
-                                        <button
-                                          type="button"
-                                          disabled={isBusy}
-                                          onClick={() => {
-                                            if (isLogging) {
-                                              setLoggingKey(null);
-                                            } else {
-                                              setLoggingKey(item.key);
-                                              setLogActionType(
-                                                item.replaceRule
-                                                  ? "cambio"
-                                                  : "servicio"
-                                              );
-                                              setLogNote("");
-                                            }
-                                          }}
-                                          className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[#ADE8F4] bg-white px-3 text-xs font-bold text-[#023E8A] transition-colors hover:border-[#0077B6] hover:bg-[#F7FBFE] cursor-pointer"
-                                        >
-                                          <Check
-                                            className="h-3.5 w-3.5 text-[#0077B6]"
-                                            aria-hidden="true"
-                                          />
-                                          {isLogging
-                                            ? "Cancelar"
-                                            : "Ya la mantuve / cambié"}
-                                        </button>
-
-                                        {item.canUndoCyclistLog && (
-                                          <button
-                                            type="button"
-                                            disabled={isBusy}
-                                            onClick={() =>
-                                              void handleUndoLog(item)
-                                            }
-                                            className="inline-flex min-h-9 items-center gap-1 rounded-xl px-2 text-[11px] font-semibold text-[#4A5872] underline hover:text-rose-700 cursor-pointer"
-                                          >
-                                            <RotateCcw
-                                              className="h-3 w-3"
-                                              aria-hidden="true"
-                                            />
-                                            Deshacer
-                                          </button>
-                                        )}
-                                      </div>
-                                    )}
-
                                     {isLogging && (
-                                      <div className="space-y-2.5 rounded-xl border border-[#0077B6]/30 bg-[#F7FBFE] p-3">
+                                      <div className="space-y-2 rounded-lg border border-[#0077B6]/30 bg-[#F7FBFE] p-2.5">
                                         <p className="text-[11px] font-bold text-[#023E8A]">
                                           Reiniciar esta pieza desde{" "}
                                           {formatKmNumber(localOdometer)} km hoy:
@@ -1250,7 +1312,7 @@ function BikeMaintenanceDrawerInner({
                                         </div>
                                       </div>
                                     )}
-                                  </div>
+                                  </article>
                                 );
                               })}
                             </div>
@@ -1455,18 +1517,48 @@ function BikeMaintenanceDrawerInner({
 
       <DrawerFooter className="shrink-0 flex-col gap-2 bg-white sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
-          <p className="text-[11px] font-bold uppercase tracking-wide text-[#0077B6]">
-            {report.nextVisit.isOverdue ? "Visita sugerida" : "Próxima visita"}
-          </p>
-          <p className="truncate text-xs font-semibold text-[#023E8A]">
-            {report.nextVisit.summaryText}
-          </p>
+          {pendingAlertsCount > 0 ? (
+            <>
+              <p className="text-[11px] font-bold uppercase tracking-wide text-[#0077B6]">
+                {pendingAlertsCount}{" "}
+                {pendingAlertsCount === 1
+                  ? "pieza pendiente"
+                  : "piezas pendientes"}
+              </p>
+              <p className="truncate text-xs font-semibold text-[#023E8A]">
+                Se enviarán al taller en una sola reserva
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="text-[11px] font-bold uppercase tracking-wide text-[#0077B6]">
+                {report.nextVisit.isOverdue
+                  ? "Visita sugerida"
+                  : "Próxima visita"}
+              </p>
+              <p className="truncate text-xs font-semibold text-[#023E8A]">
+                {report.nextVisit.summaryText}
+              </p>
+            </>
+          )}
         </div>
 
         {isTransferPending ? (
           <Button type="button" variant="outline" size="md" disabled>
             Transferencia pendiente
           </Button>
+        ) : pendingAlertsCount > 0 ? (
+          <Link
+            href={`/buscar?servicio=mantencion-general&${bookingBaseQuery}&pauta=1`}
+            className={cn(
+              buttonVariants({ variant: "primary", size: "md" }),
+              "shrink-0"
+            )}
+          >
+            <CalendarPlus className="h-4 w-4" aria-hidden="true" />
+            Agendar mantención ({pendingAlertsCount}{" "}
+            {pendingAlertsCount === 1 ? "pieza" : "piezas"})
+          </Link>
         ) : (
           <Link
             href={`/buscar?${bookingBaseQuery}`}

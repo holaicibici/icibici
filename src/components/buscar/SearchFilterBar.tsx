@@ -17,6 +17,8 @@ interface SearchFilterBarProps {
   initialDrivetrain: string;
   initialSort: string;
   initialBikeId?: string;
+  initialPauta?: string;
+  initialPieza?: string;
 }
 
 export function SearchFilterBar({
@@ -28,6 +30,8 @@ export function SearchFilterBar({
   initialDrivetrain,
   initialSort,
   initialBikeId,
+  initialPauta,
+  initialPieza,
 }: SearchFilterBarProps) {
   const router = useRouter();
   const [servicio, setServicio] = React.useState(initialService);
@@ -73,6 +77,10 @@ export function SearchFilterBar({
     if (orden && orden !== "recomendados") params.set("orden", orden);
     if (initialBikeId && (!tipo || tipo === initialBikeType)) {
       params.set("bici", initialBikeId);
+      if (initialPauta === "1") {
+        params.set("pauta", "1");
+        if (initialPieza) params.set("pieza", initialPieza);
+      }
     }
     router.push(`/buscar?${params.toString()}`);
   }

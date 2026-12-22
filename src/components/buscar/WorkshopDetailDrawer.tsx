@@ -137,6 +137,8 @@ interface WorkshopDetailDrawerProps {
     frenos?: string;
     transmision?: string;
     bici?: string;
+    pauta?: string;
+    pieza?: string;
   };
   isAuthenticated: boolean;
 }
@@ -274,6 +276,10 @@ export function WorkshopDetailDrawer({
       params.set("transmision", filterParams.transmision);
     }
     if (filterParams.bici) params.set("bici", filterParams.bici);
+    if (filterParams.pauta === "1") {
+      params.set("pauta", "1");
+      if (filterParams.pieza) params.set("pieza", filterParams.pieza);
+    }
     return params;
   }
 

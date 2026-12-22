@@ -18,6 +18,11 @@ import {
   resolveCommuneSlug,
 } from "@/lib/catalog";
 import { findBestLocationMatch } from "@/lib/locations";
+import {
+  buildMaintenanceBookingNotes,
+  evaluateBikeMaintenance,
+  type MaintenanceBookingPrefill,
+} from "@/lib/maintenance/wear-engine";
 import { normalizeOpeningHours } from "@/lib/opening-hours";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
@@ -32,6 +37,8 @@ interface BuscarPageProps {
     transmision?: string;
     orden?: string;
     bici?: string;
+    pauta?: string;
+    pieza?: string;
     taller?: string;
     tab?: string;
   }>;
@@ -70,6 +77,9 @@ async function BuscarResults({ searchParams }: BuscarPageProps) {
   let transmision = params.transmision || "";
   const orden = params.orden || "recomendados";
   const bikeIdParam = params.bici || "";
+  const pautaParam = params.pauta === "1" ? "1" : "";
+  const piezaParam = params.pieza?.trim() || "";
+  let maintenancePrefill: MaintenanceBookingPrefill | null = null;
 
   // If ?bici=ID is passed and user is signed in, pre-fill technical specs if not overridden
   if (bikeIdParam && user) {
@@ -77,7 +87,9 @@ async function BuscarResults({ searchParams }: BuscarPageProps) {
     if (Number.isInteger(parsedBikeId) && parsedBikeId > 0) {
       const { data: savedBike } = await supabase
         .from("bikes")
-        .select("bike_type_slug, brake_type, drivetrain_type")
+        .select(
+          "id, bike_type_slug, brake_type, drivetrain_type, odometer_km, odometer_source, odometer_updated_at, usage_condition, maintenance_started_at, maintenance_baseline_km, equipment_flags, strava_gear_id, created_at"
+        )
         .eq("id", parsedBikeId)
         .eq("user_id", user.id)
         .maybeSingle();
@@ -89,6 +101,33 @@ async function BuscarResults({ searchParams }: BuscarPageProps) {
         }
         if (!transmision && savedBike.drivetrain_type !== "no_se") {
           transmision = savedBike.drivetrain_type;
+        }
+
+        if (pautaParam === "1") {
+          const { data: statusRows } = await supabase
+            .from("bike_component_statuses")
+            .select(
+              "id, bike_id, component_key, component_label, status, note, workshop_name, checked_at, source, last_serviced_km, last_serviced_at, action_performed"
+            )
+            .eq("bike_id", savedBike.id)
+            .eq("user_id", user.id);
+
+          const report = evaluateBikeMaintenance(
+            {
+              ...savedBike,
+              equipment_flags:
+                savedBike.equipment_flags &&
+                typeof savedBike.equipment_flags === "object" &&
+                !Array.isArray(savedBike.equipment_flags)
+                  ? (savedBike.equipment_flags as Record<string, unknown>)
+                  : {},
+            },
+            statusRows ?? []
+          );
+          const prefill = buildMaintenanceBookingNotes(report, piezaParam || undefined);
+          if (prefill.pendingCount > 0) {
+            maintenancePrefill = prefill;
+          }
         }
       }
     }
@@ -278,7 +317,7 @@ async function BuscarResults({ searchParams }: BuscarPageProps) {
       </div>
 
       <SearchFilterBar
-        key={`${selectedService.slug}-${comunaSlug}-${rawUbicacion}-${tipoSlug}-${frenos}-${transmision}-${orden}-${bikeIdParam}`}
+        key={`${selectedService.slug}-${comunaSlug}-${rawUbicacion}-${tipoSlug}-${frenos}-${transmision}-${orden}-${bikeIdParam}-${pautaParam}-${piezaParam}`}
         initialService={selectedService.slug}
         initialCommune={comunaSlug}
         initialLocationLabel={rawUbicacion || selectedCommune?.label || ""}
@@ -287,7 +326,33 @@ async function BuscarResults({ searchParams }: BuscarPageProps) {
         initialDrivetrain={transmision}
         initialSort={orden}
         initialBikeId={bikeIdParam || undefined}
+        initialPauta={pautaParam || undefined}
+        initialPieza={piezaParam || undefined}
       />
+
+      {maintenancePrefill && (
+        <div className="flex items-start gap-2.5 rounded-2xl border border-[#0077B6]/30 bg-[#EAF7FC]/80 px-4 py-3 text-xs text-[#023E8A] sm:text-sm">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#0077B6]" aria-hidden="true" />
+          <span>
+            {maintenancePrefill.singleLabel ? (
+              <>
+                Enviaremos el detalle de <strong>{maintenancePrefill.singleLabel}</strong> desde tu pauta al taller que elijas.
+              </>
+            ) : (
+              <>
+                Enviaremos tus{" "}
+                <strong>
+                  {maintenancePrefill.pendingCount}{" "}
+                  {maintenancePrefill.pendingCount === 1
+                    ? "pieza pendiente"
+                    : "piezas pendientes"}
+                </strong>{" "}
+                desde tu pauta en una sola reserva con el taller que elijas.
+              </>
+            )}
+          </span>
+        </div>
+      )}
 
       {upcomingLabel && (
         <div className="flex items-start gap-2.5 rounded-2xl border border-[#ADE8F4] bg-white px-4 py-3 text-xs text-[#023E8A] sm:text-sm">
@@ -333,6 +398,8 @@ async function BuscarResults({ searchParams }: BuscarPageProps) {
             frenos: frenos || undefined,
             transmision: transmision || undefined,
             bici: bikeIdParam || undefined,
+            pauta: pautaParam || undefined,
+            pieza: piezaParam || undefined,
           }}
           initialOpenSlug={params.taller}
           initialTab={params.tab}

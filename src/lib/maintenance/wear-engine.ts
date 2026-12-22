@@ -700,3 +700,64 @@ export function evaluateBikeMaintenance(
     nextVisit,
   };
 }
+
+export interface MaintenanceBookingPrefill {
+  text: string;
+  pendingCount: number;
+  urgentCount: number;
+  soonCount: number;
+  singleLabel?: string;
+}
+
+/**
+ * Generates a readable, editable booking note listing pending components from a bike's
+ * maintenance report (either a single requested part or all yellow/red alerts).
+ */
+export function buildMaintenanceBookingNotes(
+  report: BikeMaintenanceReport,
+  singleComponentKey?: string
+): MaintenanceBookingPrefill {
+  const trimmedKey = singleComponentKey?.trim();
+  if (trimmedKey) {
+    const comp = report.components.find((c) => c.key === trimmedKey);
+    if (comp) {
+      return {
+        text: `Revisión solicitada desde pauta icibici (${formatKm(report.odometerKm)}): ${comp.label} — ${comp.statusLabel} (${comp.remainingText}, ${comp.displayPct}%).`,
+        pendingCount: 1,
+        urgentCount: comp.level === "danger" ? 1 : 0,
+        soonCount: comp.level === "warning" ? 1 : 0,
+        singleLabel: comp.label,
+      };
+    }
+  }
+
+  const urgent = report.components.filter((c) => c.level === "danger");
+  const soon = report.components.filter((c) => c.level === "warning");
+  const pendingCount = urgent.length + soon.length;
+
+  if (pendingCount === 0) {
+    return { text: "", pendingCount: 0, urgentCount: 0, soonCount: 0 };
+  }
+
+  const usageLabel = report.usageCondition === "severo" ? "severo" : "normal";
+  const lines = [
+    `Piezas pendientes según pauta icibici (${formatKm(report.odometerKm)} · Uso ${usageLabel}):`,
+  ];
+
+  if (urgent.length > 0) {
+    const list = urgent.map((c) => `${c.label} (${c.displayPct}%)`).join(", ");
+    lines.push(`- Por cambiar (${urgent.length}): ${list}.`);
+  }
+
+  if (soon.length > 0) {
+    const list = soon.map((c) => `${c.label} (${c.displayPct}%)`).join(", ");
+    lines.push(`- Revisar pronto (${soon.length}): ${list}.`);
+  }
+
+  return {
+    text: lines.join("\n"),
+    pendingCount,
+    urgentCount: urgent.length,
+    soonCount: soon.length,
+  };
+}

@@ -90,6 +90,13 @@ interface BookingFlowClientProps {
   initialTipo: string;
   initialFrenos: string;
   initialTransmision: string;
+  initialNotes?: string;
+  maintenancePrefill?: {
+    pendingCount: number;
+    urgentCount: number;
+    soonCount: number;
+    singleLabel?: string;
+  } | null;
   loginNextUrl: string;
   initialCoupon?: CouponValidationResult | null;
   initialCouponNotice?: string;
@@ -114,6 +121,8 @@ export function BookingFlowClient({
   initialTipo,
   initialFrenos,
   initialTransmision,
+  initialNotes = "",
+  maintenancePrefill = null,
   loginNextUrl,
   initialCoupon = null,
   initialCouponNotice,
@@ -181,7 +190,7 @@ export function BookingFlowClient({
   const [bikeDrivetrainType, setBikeDrivetrainType] = React.useState<string>(
     initialTransmision || preselectedSavedBike?.drivetrain_type || "no_se"
   );
-  const [notes, setNotes] = React.useState<string>("");
+  const [notes, setNotes] = React.useState<string>(initialNotes);
 
   const [customerName, setCustomerName] = React.useState<string>(
     initialProfile.fullName
@@ -665,10 +674,23 @@ export function BookingFlowClient({
               >
                 Comentario para el mecánico (opcional)
               </label>
+              {maintenancePrefill && maintenancePrefill.pendingCount > 0 && (
+                <p className="rounded-xl border border-[#0077B6]/30 bg-[#EAF7FC]/80 px-3 py-2 text-xs font-medium text-[#023E8A]">
+                  Precargado desde tu pauta (
+                  {maintenancePrefill.singleLabel
+                    ? maintenancePrefill.singleLabel
+                    : `${maintenancePrefill.pendingCount} ${
+                        maintenancePrefill.pendingCount === 1
+                          ? "pieza pendiente"
+                          : "piezas pendientes"
+                      }`}
+                  ). Puedes editar este texto antes de confirmar.
+                </p>
+              )}
               <textarea
                 id="book-notes"
                 name="notes"
-                rows={2}
+                rows={initialNotes ? 4 : 2}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Ej: Suena un roce en el freno delantero al bajar."

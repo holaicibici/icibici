@@ -8,6 +8,11 @@ import { Footer } from "@/components/layout/Footer";
 import { BookingFlowClient } from "@/components/reservar/BookingFlowClient";
 import type { CouponValidationResult } from "@/app/reservar/[slug]/actions";
 import { SERVICES } from "@/lib/catalog";
+import {
+  buildMaintenanceBookingNotes,
+  evaluateBikeMaintenance,
+  type MaintenanceBookingPrefill,
+} from "@/lib/maintenance/wear-engine";
 import { isMercadoPagoConfigured } from "@/lib/payments/mercadopago";
 import { hasAdminClientEnv } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -20,6 +25,8 @@ interface ReservarPageProps {
     frenos?: string;
     transmision?: string;
     bici?: string;
+    pauta?: string;
+    pieza?: string;
     cupon?: string;
   }>;
 }
@@ -102,6 +109,12 @@ async function ReservarContent({ params, searchParams }: ReservarPageProps) {
     brake_type: string;
     drivetrain_type: string;
   }[] = [];
+  let maintenancePrefill: MaintenanceBookingPrefill | null = null;
+
+  const parsedBikeId =
+    query.bici && Number.isInteger(Number(query.bici))
+      ? Number(query.bici)
+      : null;
 
   if (user) {
     const [{ data: profileRow }, { data: bikeRows }] = await Promise.all([
@@ -113,7 +126,7 @@ async function ReservarContent({ params, searchParams }: ReservarPageProps) {
       supabase
         .from("bikes")
         .select(
-          "id, nickname, brand, model, bike_type_slug, brake_type, drivetrain_type"
+          "id, nickname, brand, model, bike_type_slug, brake_type, drivetrain_type, odometer_km, odometer_source, odometer_updated_at, usage_condition, maintenance_started_at, maintenance_baseline_km, equipment_flags, strava_gear_id, created_at"
         )
         .eq("user_id", user.id)
         .is("archived_at", null)
@@ -135,7 +148,49 @@ async function ReservarContent({ params, searchParams }: ReservarPageProps) {
       phone: profileRow?.phone || metaPhone,
       preferredChannel: profileRow?.preferred_notification_channel || "email",
     };
-    savedBikes = bikeRows ?? [];
+    const allSavedBikes = bikeRows ?? [];
+    savedBikes = allSavedBikes.map((b) => ({
+      id: b.id,
+      nickname: b.nickname,
+      brand: b.brand,
+      model: b.model,
+      bike_type_slug: b.bike_type_slug,
+      brake_type: b.brake_type,
+      drivetrain_type: b.drivetrain_type,
+    }));
+
+    if (query.pauta === "1" && parsedBikeId) {
+      const targetBike = allSavedBikes.find((b) => b.id === parsedBikeId);
+      if (targetBike) {
+        const { data: statusRows } = await supabase
+          .from("bike_component_statuses")
+          .select(
+            "id, bike_id, component_key, component_label, status, note, workshop_name, checked_at, source, last_serviced_km, last_serviced_at, action_performed"
+          )
+          .eq("bike_id", targetBike.id)
+          .eq("user_id", user.id);
+
+        const report = evaluateBikeMaintenance(
+          {
+            ...targetBike,
+            equipment_flags:
+              targetBike.equipment_flags &&
+              typeof targetBike.equipment_flags === "object" &&
+              !Array.isArray(targetBike.equipment_flags)
+                ? (targetBike.equipment_flags as Record<string, unknown>)
+                : {},
+          },
+          statusRows ?? []
+        );
+        const prefill = buildMaintenanceBookingNotes(
+          report,
+          query.pieza?.trim() || undefined
+        );
+        if (prefill.pendingCount > 0) {
+          maintenancePrefill = prefill;
+        }
+      }
+    }
   }
 
   const nextUrlParams = new URLSearchParams();
@@ -144,6 +199,10 @@ async function ReservarContent({ params, searchParams }: ReservarPageProps) {
   if (query.frenos) nextUrlParams.set("frenos", query.frenos);
   if (query.transmision) nextUrlParams.set("transmision", query.transmision);
   if (query.bici) nextUrlParams.set("bici", query.bici);
+  if (query.pauta === "1") {
+    nextUrlParams.set("pauta", "1");
+    if (query.pieza?.trim()) nextUrlParams.set("pieza", query.pieza.trim());
+  }
   const backSearchUrl = `/buscar?${nextUrlParams.toString()}`;
   if (query.cupon) nextUrlParams.set("cupon", query.cupon);
   const loginNextUrl = `/reservar/${workshopRow.slug}?${nextUrlParams.toString()}`;
@@ -175,11 +234,6 @@ async function ReservarContent({ params, searchParams }: ReservarPageProps) {
       initialCouponNotice = couponRow.message;
     }
   }
-
-  const parsedBikeId =
-    query.bici && Number.isInteger(Number(query.bici))
-      ? Number(query.bici)
-      : null;
 
   return (
     <div className="space-y-6">
@@ -231,6 +285,8 @@ async function ReservarContent({ params, searchParams }: ReservarPageProps) {
       initialTipo={query.tipo || ""}
       initialFrenos={query.frenos || ""}
       initialTransmision={query.transmision || ""}
+      initialNotes={maintenancePrefill?.text ?? ""}
+      maintenancePrefill={maintenancePrefill}
       loginNextUrl={loginNextUrl}
       initialCoupon={initialCoupon}
       initialCouponNotice={initialCouponNotice}

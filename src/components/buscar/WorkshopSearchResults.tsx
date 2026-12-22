@@ -61,6 +61,8 @@ interface WorkshopSearchResultsProps {
     frenos?: string;
     transmision?: string;
     bici?: string;
+    pauta?: string;
+    pieza?: string;
   };
   initialOpenSlug?: string;
   initialTab?: string;
@@ -163,6 +165,12 @@ export function WorkshopSearchResults({
             reserveParams.set("transmision", filterParams.transmision);
           }
           if (filterParams.bici) reserveParams.set("bici", filterParams.bici);
+          if (filterParams.pauta === "1") {
+            reserveParams.set("pauta", "1");
+            if (filterParams.pieza) {
+              reserveParams.set("pieza", filterParams.pieza);
+            }
+          }
 
           const communeLabel =
             COMMUNES.find((c) => c.slug === workshop.commune_slug)?.label ??

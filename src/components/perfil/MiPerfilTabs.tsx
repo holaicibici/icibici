@@ -1341,7 +1341,7 @@ export function MiPerfilTabs({
         >
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <h2 className="text-xl font-bold text-[#023E8A]">
+              <h2 className="text-2xl font-extrabold tracking-tight text-[#023E8A] sm:text-3xl">
                 Mis bicicletas ({activeBikes.length})
               </h2>
               <p className="text-sm text-[#4A5872]">
@@ -1554,8 +1554,8 @@ export function MiPerfilTabs({
                   <article
                     key={bike.id}
                     className={cn(
-                      "flex flex-col gap-5 overflow-hidden rounded-3xl border bg-white p-5 shadow-[0_8px_24px_rgba(2,62,138,0.05)] transition-shadow hover:shadow-[0_12px_32px_rgba(2,62,138,0.09)] sm:p-6",
-                      isTransferPending ? "border-amber-300" : "border-[#ADE8F4]"
+                      "flex flex-col gap-5 overflow-hidden rounded-3xl bg-white p-5 shadow-[0_8px_24px_rgba(2,62,138,0.06)] transition-shadow hover:shadow-[0_12px_32px_rgba(2,62,138,0.1)] sm:p-6",
+                      isTransferPending && "border border-amber-300"
                     )}
                   >
                     <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
@@ -1590,7 +1590,7 @@ export function MiPerfilTabs({
 
                         <div className="min-w-0 flex-1 space-y-2.5">
                           <div className="flex flex-wrap items-center gap-2.5">
-                            <h3 className="text-xl font-bold text-[#023E8A]">
+                            <h3 className="text-2xl font-extrabold tracking-tight text-[#023E8A]">
                               {bikeTitle}
                             </h3>
                             {isTransferPending && (
@@ -1682,7 +1682,7 @@ export function MiPerfilTabs({
                             </span>
                           </div>
 
-                          <div className="mt-2 space-y-1.5 rounded-2xl border border-[#E6EFF6] bg-[#F7FBFE] px-3.5 py-2.5">
+                          <div className="mt-2.5 space-y-1.5">
                             <SegmentedHealthBar
                               okCount={report.summary.okCount}
                               warningCount={report.summary.warningCount}
@@ -1723,30 +1723,41 @@ export function MiPerfilTabs({
                             </div>
                           </div>
 
-                          <div className="flex flex-wrap items-center gap-2 pt-2">
-                            <button
+                          <div className="flex flex-wrap items-center gap-1.5 pt-2">
+                            <Button
                               type="button"
+                              variant="secondary"
+                              size="sm"
                               onClick={() => setMaintenanceBikeId(bike.id)}
-                              className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-[#0077B6]/40 bg-[#EAF7FC]/80 px-3.5 py-2 text-xs font-bold text-[#023E8A] shadow-[0_2px_8px_rgba(2,62,138,0.06)] transition-colors hover:border-[#0077B6] hover:bg-[#CAF0F8]/70"
+                              className="gap-1.5 bg-[#3350d3] font-bold hover:bg-[#2942b8]"
                             >
                               <ClipboardList
-                                className="h-3.5 w-3.5 text-[#0077B6]"
+                                className="h-3.5 w-3.5 text-white"
                                 aria-hidden="true"
                               />
                               Ver pauta de mantención
-                            </button>
+                            </Button>
+
+                            <span
+                              aria-hidden="true"
+                              className="mx-1 hidden h-4 w-px bg-[#DDECF5] sm:inline-block"
+                            />
 
                             <Button
                               type="button"
-                              variant="outline"
+                              variant="ghost"
                               size="sm"
                               disabled={isTransferPending}
                               onClick={() => {
                                 setEditingBike(bike);
                                 setModalOpen(true);
                               }}
+                              className="px-2.5 text-[#4A5872] hover:bg-[#CAF0F8]/40 hover:text-[#023E8A]"
                             >
-                              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                              <Pencil
+                                className="h-3.5 w-3.5 text-[#0077B6]"
+                                aria-hidden="true"
+                              />
                               Editar
                             </Button>
 
@@ -1759,7 +1770,7 @@ export function MiPerfilTabs({
                                 onClick={() =>
                                   handleCancelTransfer(outgoingTransfer.id)
                                 }
-                                className="border-amber-300 text-amber-900 hover:bg-amber-50"
+                                className="border-amber-300 bg-amber-50/60 text-amber-900 hover:bg-amber-100/70"
                               >
                                 {busyTransferId === outgoingTransfer.id ? (
                                   <Loader2
@@ -1774,7 +1785,7 @@ export function MiPerfilTabs({
                             ) : (
                               <Button
                                 type="button"
-                                variant="outline"
+                                variant="ghost"
                                 size="sm"
                                 disabled={hasBlockingBooking}
                                 title={
@@ -1786,9 +1797,10 @@ export function MiPerfilTabs({
                                   setTransferFeedback(null);
                                   setTransferringBike(bike);
                                 }}
+                                className="px-2.5 text-[#4A5872] hover:bg-[#CAF0F8]/40 hover:text-[#023E8A]"
                               >
                                 <ArrowLeftRight
-                                  className="h-3.5 w-3.5"
+                                  className="h-3.5 w-3.5 text-[#0077B6]"
                                   aria-hidden="true"
                                 />
                                 Transferir
@@ -1801,7 +1813,7 @@ export function MiPerfilTabs({
                               size="sm"
                               disabled={isTransferPending}
                               onClick={() => handleArchive(bike)}
-                              className="text-[#4A5872]"
+                              className="px-2.5 text-[#4A5872] hover:bg-[#F1F5F9] hover:text-[#023E8A]"
                             >
                               <Archive className="h-3.5 w-3.5" aria-hidden="true" />
                               Archivar
@@ -1823,7 +1835,13 @@ export function MiPerfilTabs({
                           </Button>
                         ) : (
                           <Link
-                            href={`/buscar?tipo=${bike.bike_type_slug}&comuna=${defaultCommune}&bici=${bike.id}`}
+                            href={`/buscar?tipo=${bike.bike_type_slug}&comuna=${defaultCommune}&bici=${bike.id}${
+                              report.summary.dangerCount +
+                                report.summary.warningCount >
+                              0
+                                ? "&pauta=1"
+                                : ""
+                            }`}
                             className={cn(
                               buttonVariants({ variant: "primary", size: "md" }),
                               "w-full"
