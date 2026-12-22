@@ -153,7 +153,12 @@ function MobileLandingLinks({ onNavigate }: { onNavigate: () => void }) {
   );
 }
 
-export function Navbar() {
+export function Navbar({
+  variant = "default",
+}: {
+  variant?: "default" | "landing";
+} = {}) {
+  const isLandingOnlyAccount = variant === "landing";
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [sessionUser, setSessionUser] = React.useState<SessionNavUser | null>(null);
   const [authLoaded, setAuthLoaded] = React.useState(false);
@@ -279,57 +284,69 @@ export function Navbar() {
           {!authLoaded ? (
             <div className="h-9 w-40" aria-hidden="true" />
           ) : sessionUser ? (
-            <>
-              {sessionUser.role === "admin" && (
-                <Link
-                  href="/admin"
-                  className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "whitespace-nowrap shrink-0 text-sm text-[#0077B6]")}
-                >
-                  Admin
-                </Link>
-              )}
-              {sessionUser.role === "workshop" && (
-                <Link
-                  href="/talleres"
-                  className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "whitespace-nowrap shrink-0 text-sm text-[#0077B6]")}
-                >
-                  Mi taller
-                </Link>
-              )}
+            isLandingOnlyAccount ? (
               <Link
                 href="/mi-cuenta"
-                className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "whitespace-nowrap shrink-0 text-sm")}
+                className={cn(
+                  buttonVariants({ variant: "primary", size: "sm" }),
+                  "whitespace-nowrap shrink-0 px-5 text-sm"
+                )}
               >
                 Mi cuenta
               </Link>
-              <button
-                type="button"
-                onClick={() => {
-                  setProfileDrawerTab("perfil");
-                  setProfileDrawerOpen(true);
-                }}
-                title={sessionUser.label}
-                className="inline-flex shrink-0 whitespace-nowrap items-center gap-2 rounded-full border border-[#ADE8F4] bg-[#F7FBFE] py-1 pl-1.5 pr-3 text-xs font-bold text-[#023E8A] transition-colors hover:border-[#0077B6] hover:bg-[#CAF0F8]/50 cursor-pointer"
-              >
-                <UserAvatar
-                  avatarUrl={sessionUser.avatarUrl}
-                  initials={sessionUser.initials}
-                  alt={sessionUser.label}
-                  size="sm"
-                />
-                <span>Mi perfil</span>
-              </button>
-              <form action="/auth/signout" method="post">
-                <button
-                  type="submit"
-                  title="Cerrar sesión"
-                  aria-label="Cerrar sesión"
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#ADE8F4] text-[#4A5872] transition-colors hover:border-[#0077B6] hover:text-[#023E8A] cursor-pointer"
+            ) : (
+              <>
+                {sessionUser.role === "admin" && (
+                  <Link
+                    href="/admin"
+                    className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "whitespace-nowrap shrink-0 text-sm text-[#0077B6]")}
+                  >
+                    Admin
+                  </Link>
+                )}
+                {sessionUser.role === "workshop" && (
+                  <Link
+                    href="/talleres"
+                    className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "whitespace-nowrap shrink-0 text-sm text-[#0077B6]")}
+                  >
+                    Mi taller
+                  </Link>
+                )}
+                <Link
+                  href="/mi-cuenta"
+                  className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "whitespace-nowrap shrink-0 text-sm")}
                 >
-                  <LogOut className="h-4 w-4" aria-hidden="true" />
+                  Mi cuenta
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProfileDrawerTab("perfil");
+                    setProfileDrawerOpen(true);
+                  }}
+                  title={sessionUser.label}
+                  className="inline-flex shrink-0 whitespace-nowrap items-center gap-2 rounded-full border border-[#ADE8F4] bg-[#F7FBFE] py-1 pl-1.5 pr-3 text-xs font-bold text-[#023E8A] transition-colors hover:border-[#0077B6] hover:bg-[#CAF0F8]/50 cursor-pointer"
+                >
+                  <UserAvatar
+                    avatarUrl={sessionUser.avatarUrl}
+                    initials={sessionUser.initials}
+                    alt={sessionUser.label}
+                    size="sm"
+                  />
+                  <span>Mi perfil</span>
                 </button>
-              </form>
-            </>
+                <form action="/auth/signout" method="post">
+                  <button
+                    type="submit"
+                    title="Cerrar sesión"
+                    aria-label="Cerrar sesión"
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#ADE8F4] text-[#4A5872] transition-colors hover:border-[#0077B6] hover:text-[#023E8A] cursor-pointer"
+                  >
+                    <LogOut className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </form>
+              </>
+            )
           ) : (
             <>
               <Link
@@ -368,25 +385,7 @@ export function Navbar() {
             </React.Suspense>
             <div>
               {sessionUser ? (
-                <div className="flex flex-col gap-2">
-                  {sessionUser.role === "admin" && (
-                    <Link
-                      href="/admin"
-                      onClick={() => setMobileOpen(false)}
-                      className={cn(buttonVariants({ variant: "secondary", size: "md" }), "w-full")}
-                    >
-                      Panel Admin
-                    </Link>
-                  )}
-                  {sessionUser.role === "workshop" && (
-                    <Link
-                      href="/talleres"
-                      onClick={() => setMobileOpen(false)}
-                      className={cn(buttonVariants({ variant: "secondary", size: "md" }), "w-full")}
-                    >
-                      Mi taller
-                    </Link>
-                  )}
+                isLandingOnlyAccount ? (
                   <Link
                     href="/mi-cuenta"
                     onClick={() => setMobileOpen(false)}
@@ -394,36 +393,64 @@ export function Navbar() {
                   >
                     Mi cuenta
                   </Link>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMobileOpen(false);
-                      setProfileDrawerTab("perfil");
-                      setProfileDrawerOpen(true);
-                    }}
-                    className={cn(
-                      buttonVariants({ variant: "outline", size: "md" }),
-                      "w-full"
+                ) : (
+                  <div className="flex flex-col gap-2">
+                    {sessionUser.role === "admin" && (
+                      <Link
+                        href="/admin"
+                        onClick={() => setMobileOpen(false)}
+                        className={cn(buttonVariants({ variant: "secondary", size: "md" }), "w-full")}
+                      >
+                        Panel Admin
+                      </Link>
                     )}
-                  >
-                    <UserAvatar
-                      avatarUrl={sessionUser.avatarUrl}
-                      initials={sessionUser.initials}
-                      alt={sessionUser.label}
-                      size="sm"
-                    />
-                    <span>Mi perfil</span>
-                  </button>
-                  <form action="/auth/signout" method="post">
-                    <button
-                      type="submit"
-                      className={cn(buttonVariants({ variant: "ghost", size: "md" }), "w-full text-rose-700")}
+                    {sessionUser.role === "workshop" && (
+                      <Link
+                        href="/talleres"
+                        onClick={() => setMobileOpen(false)}
+                        className={cn(buttonVariants({ variant: "secondary", size: "md" }), "w-full")}
+                      >
+                        Mi taller
+                      </Link>
+                    )}
+                    <Link
+                      href="/mi-cuenta"
+                      onClick={() => setMobileOpen(false)}
+                      className={cn(buttonVariants({ variant: "primary", size: "md" }), "w-full")}
                     >
-                      <LogOut className="h-4 w-4" aria-hidden="true" />
-                      Cerrar sesión
+                      Mi cuenta
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileOpen(false);
+                        setProfileDrawerTab("perfil");
+                        setProfileDrawerOpen(true);
+                      }}
+                      className={cn(
+                        buttonVariants({ variant: "outline", size: "md" }),
+                        "w-full"
+                      )}
+                    >
+                      <UserAvatar
+                        avatarUrl={sessionUser.avatarUrl}
+                        initials={sessionUser.initials}
+                        alt={sessionUser.label}
+                        size="sm"
+                      />
+                      <span>Mi perfil</span>
                     </button>
-                  </form>
-                </div>
+                    <form action="/auth/signout" method="post">
+                      <button
+                        type="submit"
+                        className={cn(buttonVariants({ variant: "ghost", size: "md" }), "w-full text-rose-700")}
+                      >
+                        <LogOut className="h-4 w-4" aria-hidden="true" />
+                        Cerrar sesión
+                      </button>
+                    </form>
+                  </div>
+                )
               ) : (
                 <div className="grid grid-cols-2 gap-2.5">
                   <Link
@@ -448,7 +475,7 @@ export function Navbar() {
       )}
     </header>
 
-    {sessionUser && (
+    {sessionUser && !isLandingOnlyAccount && (
       <ProfileDrawer
         open={profileDrawerOpen}
         onOpenChange={setProfileDrawerOpen}

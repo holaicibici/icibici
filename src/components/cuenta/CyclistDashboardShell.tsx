@@ -476,6 +476,16 @@ export function CyclistDashboardShell({
             />
             <span>Mi perfil</span>
           </button>
+          <form action="/auth/signout" method="post">
+            <button
+              type="submit"
+              title="Cerrar sesión"
+              aria-label="Cerrar sesión"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#ADE8F4] text-[#4A5872] transition-colors hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 cursor-pointer"
+            >
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </form>
         </div>
       </header>
 

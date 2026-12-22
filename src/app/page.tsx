@@ -14,7 +14,7 @@ import { FinalCtaSection } from "@/components/home/FinalCtaSection";
 export default function HomePage() {
   return (
     <div className="flex min-h-screen flex-col bg-white">
-      <Navbar />
+      <Navbar variant="landing" />
       <main className="flex-1">
         <HeroSection />
         {/* <HowItWorksSection /> */}
