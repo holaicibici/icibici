@@ -104,16 +104,21 @@ export function WorkshopSearchResults({
     (slug: string | null, tab: WorkshopDrawerTab) => {
       if (typeof window === "undefined") return;
       const url = new URL(window.location.href);
+      const isAccountRoute = url.pathname.startsWith("/mi-cuenta");
       if (slug) {
         url.searchParams.set("taller", slug);
-        if (tab !== "resumen") {
-          url.searchParams.set("tab", tab);
-        } else {
-          url.searchParams.delete("tab");
+        if (!isAccountRoute) {
+          if (tab !== "resumen") {
+            url.searchParams.set("tab", tab);
+          } else {
+            url.searchParams.delete("tab");
+          }
         }
       } else {
         url.searchParams.delete("taller");
-        url.searchParams.delete("tab");
+        if (!isAccountRoute) {
+          url.searchParams.delete("tab");
+        }
       }
       window.history.replaceState(null, "", url.pathname + url.search);
     },

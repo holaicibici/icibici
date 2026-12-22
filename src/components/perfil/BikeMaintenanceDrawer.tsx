@@ -107,6 +107,7 @@ interface BikeMaintenanceDrawerProps {
   isTransferPending: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onNavigateSearch?: (params: URLSearchParams) => void;
 }
 
 type DrawerTabKey = "piezas" | "cuidados" | "historial";
@@ -224,6 +225,27 @@ function SystemIcon({
   }
 }
 
+function getNotePlaceholder(systemKey: MaintenanceSystemKey): string {
+  switch (systemKey) {
+    case "transmision":
+      return "Ej. Cadena KMC 11v instalada en casa";
+    case "frenos":
+      return "Ej. Pastillas Shimano nuevas o sangrado externo";
+    case "ruedas":
+      return "Ej. Rellené sellante tubeless o cambié neumático";
+    case "suspension":
+      return "Ej. Mantención de botellas en taller externo";
+    case "direccion_cuadro":
+      return "Ej. Engrasado y apriete a torque en casa";
+    case "contacto":
+      return "Ej. Puños o cinta nueva instalada por mi cuenta";
+    case "sistema_electrico":
+      return "Ej. Revisión de batería o conectores fuera de icibici";
+    default:
+      return "Ej. Hecho en casa o en un taller externo";
+  }
+}
+
 function formatRuleCadence(
   km: number | null,
   months: number | null
@@ -240,12 +262,14 @@ function BikeMaintenanceDrawerInner({
   bikeServiceHistory,
   defaultCommuneSlug,
   isTransferPending,
+  onNavigateSearch,
 }: {
   bike: DrawerBikeRecord;
   componentStatuses: ComponentStatusInput[];
   bikeServiceHistory: DrawerServiceHistoryItem[];
   defaultCommuneSlug: string;
   isTransferPending: boolean;
+  onNavigateSearch?: (params: URLSearchParams) => void;
 }) {
   const router = useRouter();
   const prefersReduced = useReducedMotion();
@@ -877,16 +901,16 @@ function BikeMaintenanceDrawerInner({
           onValueChange={(next) => setTab(next as DrawerTabKey)}
           className="space-y-4"
         >
-          <TabsList className="w-full">
-            <TabsTrigger value="piezas">
+          <TabsList className="w-full gap-2 rounded-full border-0 bg-transparent p-0">
+            <TabsTrigger value="piezas" className="rounded-full">
               <Wrench className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>Piezas</span>
             </TabsTrigger>
-            <TabsTrigger value="cuidados">
+            <TabsTrigger value="cuidados" className="rounded-full">
               <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>Cuidados</span>
             </TabsTrigger>
-            <TabsTrigger value="historial">
+            <TabsTrigger value="historial" className="rounded-full">
               <History className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>Historial ({bikeServiceHistory.length})</span>
             </TabsTrigger>
@@ -931,35 +955,35 @@ function BikeMaintenanceDrawerInner({
                   return (
                     <section
                       key={sys.key}
-                      className="overflow-hidden rounded-2xl border border-[#ADE8F4] bg-white shadow-[0_2px_10px_rgba(2,62,138,0.04)]"
+                      className="overflow-hidden rounded-2xl border border-[#3350d3] bg-white shadow-[0_2px_10px_rgba(51,80,211,0.08)]"
                     >
                       <button
                         type="button"
                         aria-expanded={isOpen}
                         onClick={() => toggleSystem(sys.key)}
                         className={cn(
-                          "flex w-full items-center justify-between gap-3 bg-[#EAF7FC] px-3.5 py-2.5 text-left transition-colors hover:bg-[#DCF1FA] cursor-pointer",
-                          isOpen && "border-b border-[#ADE8F4]"
+                          "flex w-full items-center justify-between gap-3 bg-[#3350d3] px-3.5 py-2.5 text-left text-white transition-colors hover:bg-[#2942b8] cursor-pointer",
+                          isOpen && "border-b border-[#3350d3]"
                         )}
                       >
                         <div className="flex min-w-0 flex-wrap items-center gap-2">
-                          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#ADE8F4] bg-white text-[#0077B6]">
+                          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white text-[#3350d3]">
                             <SystemIcon systemKey={sys.key} />
                           </span>
-                          <span className="text-[13px] font-extrabold tracking-tight text-[#023E8A] sm:text-sm">
+                          <span className="text-[13px] font-extrabold tracking-tight text-white sm:text-sm">
                             {sys.label}
                           </span>
-                          <span className="rounded-full border border-[#ADE8F4]/80 bg-white px-2 py-0.5 text-[11px] font-bold text-[#023E8A] tabular-nums">
+                          <span className="rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-bold text-white tabular-nums">
                             {sys.components.length}
                           </span>
                           {sys.dangerCount > 0 && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-extrabold text-rose-800 tabular-nums">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-extrabold text-rose-900 tabular-nums">
                               {sys.dangerCount} urgente
                               {sys.dangerCount > 1 ? "s" : ""}
                             </span>
                           )}
                           {sys.warningCount > 0 && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-900 tabular-nums">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-950 tabular-nums">
                               {sys.warningCount} revisar
                             </span>
                           )}
@@ -969,7 +993,7 @@ function BikeMaintenanceDrawerInner({
                           transition={
                             prefersReduced ? { duration: 0 } : TACTILE_SPRING
                           }
-                          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#ADE8F4] bg-white text-[#023E8A]"
+                          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white text-[#3350d3]"
                         >
                           <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
                         </motion.span>
@@ -1154,37 +1178,73 @@ function BikeMaintenanceDrawerInner({
 
                                       {!isTransferPending && (
                                         <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-                                          {showBookBtn && (
-                                            <Link
-                                              href={`/buscar?servicio=${encodeURIComponent(item.bookingServiceSlug)}&${bookingBaseQuery}&pauta=1&pieza=${encodeURIComponent(item.key)}`}
-                                              className={cn(
-                                                buttonVariants({
-                                                  variant:
-                                                    item.level === "danger"
-                                                      ? "primary"
-                                                      : "outline",
-                                                  size: "sm",
-                                                }),
-                                                "min-h-8 px-2.5 text-[11px] sm:min-h-7"
-                                              )}
-                                            >
-                                              <CalendarPlus
-                                                className="h-3 w-3"
-                                                aria-hidden="true"
-                                              />
-                                              {formatServiceShortName(
-                                                item.bookingServiceSlug
-                                              )}
-                                            </Link>
-                                          )}
+                                          {showBookBtn &&
+                                            (onNavigateSearch ? (
+                                              <button
+                                                type="button"
+                                                onClick={() => {
+                                                  const sp = new URLSearchParams(
+                                                    bookingBaseQuery
+                                                  );
+                                                  sp.set(
+                                                    "servicio",
+                                                    item.bookingServiceSlug
+                                                  );
+                                                  sp.set("pauta", "1");
+                                                  sp.set("pieza", item.key);
+                                                  onNavigateSearch(sp);
+                                                }}
+                                                className={cn(
+                                                  buttonVariants({
+                                                    variant:
+                                                      item.level === "danger"
+                                                        ? "primary"
+                                                        : "outline",
+                                                    size: "sm",
+                                                  }),
+                                                  "min-h-8 px-2.5 text-[11px] sm:min-h-7 cursor-pointer"
+                                                )}
+                                              >
+                                                <CalendarPlus
+                                                  className="h-3 w-3"
+                                                  aria-hidden="true"
+                                                />
+                                                {formatServiceShortName(
+                                                  item.bookingServiceSlug
+                                                )}
+                                              </button>
+                                            ) : (
+                                              <Link
+                                                href={`/buscar?servicio=${encodeURIComponent(item.bookingServiceSlug)}&${bookingBaseQuery}&pauta=1&pieza=${encodeURIComponent(item.key)}`}
+                                                className={cn(
+                                                  buttonVariants({
+                                                    variant:
+                                                      item.level === "danger"
+                                                        ? "primary"
+                                                        : "outline",
+                                                    size: "sm",
+                                                  }),
+                                                  "min-h-8 px-2.5 text-[11px] sm:min-h-7"
+                                                )}
+                                              >
+                                                <CalendarPlus
+                                                  className="h-3 w-3"
+                                                  aria-hidden="true"
+                                                />
+                                                {formatServiceShortName(
+                                                  item.bookingServiceSlug
+                                                )}
+                                              </Link>
+                                            ))}
 
                                           <button
                                             type="button"
                                             disabled={isBusy}
+                                            title="Úsalo si hiciste la mantención o el cambio en casa o en otro taller fuera de icibici"
                                             aria-label={
                                               isLogging
                                                 ? `Cancelar registro de ${item.label}`
-                                                : `Registrar mantención o cambio de ${item.label}`
+                                                : `Marcar ${item.label} como hecha por tu cuenta`
                                             }
                                             onClick={() => {
                                               if (isLogging) {
@@ -1205,7 +1265,7 @@ function BikeMaintenanceDrawerInner({
                                               className="h-3 w-3 text-[#0077B6]"
                                               aria-hidden="true"
                                             />
-                                            {isLogging ? "Cancelar" : "Registrar"}
+                                            {isLogging ? "Cancelar" : "Marcar hecha"}
                                           </button>
 
                                           {item.canUndoCyclistLog && (
@@ -1236,79 +1296,111 @@ function BikeMaintenanceDrawerInner({
                                     )}
 
                                     {isLogging && (
-                                      <div className="space-y-2 rounded-lg border border-[#0077B6]/30 bg-[#F7FBFE] p-2.5">
-                                        <p className="text-[11px] font-bold text-[#023E8A]">
-                                          Reiniciar esta pieza desde{" "}
-                                          {formatKmNumber(localOdometer)} km hoy:
-                                        </p>
-                                        <div className="flex flex-wrap gap-2">
-                                          <button
-                                            type="button"
-                                            onClick={() =>
-                                              setLogActionType("servicio")
-                                            }
-                                            className={cn(
-                                              "rounded-lg border px-2.5 py-1 text-xs font-bold cursor-pointer",
-                                              logActionType === "servicio"
-                                                ? "border-[#023E8A] bg-[#023E8A] text-white"
-                                                : "border-[#ADE8F4] bg-white text-[#4A5872]"
-                                            )}
-                                          >
-                                            Servicio / Ajuste
-                                          </button>
-                                          <button
-                                            type="button"
-                                            onClick={() =>
-                                              setLogActionType("cambio")
-                                            }
-                                            className={cn(
-                                              "rounded-lg border px-2.5 py-1 text-xs font-bold cursor-pointer",
-                                              logActionType === "cambio"
-                                                ? "border-[#023E8A] bg-[#023E8A] text-white"
-                                                : "border-[#ADE8F4] bg-white text-[#4A5872]"
-                                            )}
-                                          >
-                                            Cambio / Repuesto nuevo
-                                          </button>
+                                      <div className="space-y-2.5 rounded-xl border border-[#0077B6]/30 bg-[#F7FBFE] p-3">
+                                        <div className="space-y-0.5">
+                                          <p className="text-xs font-extrabold text-[#023E8A]">
+                                            ¿Ya la atendiste por tu cuenta?
+                                          </p>
+                                          <p className="text-[11px] leading-snug text-[#4A5872]">
+                                            Si hiciste el trabajo en casa o en otro taller, anótalo aquí para poner esta pieza al día (<strong>0% verde</strong>) desde tus{" "}
+                                            <strong className="tabular-nums">
+                                              {formatKmNumber(localOdometer)} km
+                                            </strong>{" "}
+                                            actuales.
+                                          </p>
                                         </div>
-                                        <input
-                                          type="text"
-                                          maxLength={240}
-                                          value={logNote}
-                                          onChange={(e) =>
-                                            setLogNote(e.target.value)
-                                          }
-                                          placeholder="Nota opcional (ej. cadena KMC instalada en casa)"
-                                          className="h-9 w-full rounded-xl border border-[#ADE8F4] bg-white px-3 text-xs text-[#0B132B]"
-                                        />
-                                        <div className="flex items-center justify-end gap-2">
-                                          <Button
-                                            type="button"
-                                            variant="ghost"
-                                            size="sm"
-                                            onClick={() => setLoggingKey(null)}
-                                            className="h-8 text-xs"
+
+                                        <div className="space-y-1.5">
+                                          <p className="text-[11px] font-bold text-[#023E8A]">
+                                            ¿Qué le hiciste?
+                                          </p>
+                                          <div className="flex flex-wrap gap-2">
+                                            <button
+                                              type="button"
+                                              aria-pressed={logActionType === "servicio"}
+                                              onClick={() =>
+                                                setLogActionType("servicio")
+                                              }
+                                              className={cn(
+                                                "rounded-lg border px-2.5 py-1 text-xs font-bold transition-colors cursor-pointer",
+                                                logActionType === "servicio"
+                                                  ? "border-[#023E8A] bg-[#023E8A] text-white"
+                                                  : "border-[#ADE8F4] bg-white text-[#4A5872] hover:border-[#0077B6] hover:text-[#023E8A]"
+                                              )}
+                                            >
+                                              Mantención o ajuste
+                                            </button>
+                                            <button
+                                              type="button"
+                                              aria-pressed={logActionType === "cambio"}
+                                              onClick={() =>
+                                                setLogActionType("cambio")
+                                              }
+                                              className={cn(
+                                                "rounded-lg border px-2.5 py-1 text-xs font-bold transition-colors cursor-pointer",
+                                                logActionType === "cambio"
+                                                  ? "border-[#023E8A] bg-[#023E8A] text-white"
+                                                  : "border-[#ADE8F4] bg-white text-[#4A5872] hover:border-[#0077B6] hover:text-[#023E8A]"
+                                              )}
+                                            >
+                                              Cambio por pieza nueva
+                                            </button>
+                                          </div>
+                                        </div>
+
+                                        <div className="space-y-1">
+                                          <label
+                                            htmlFor={`log-note-${item.key}`}
+                                            className="text-[11px] font-bold text-[#023E8A]"
                                           >
-                                            Cancelar
-                                          </Button>
-                                          <Button
-                                            type="button"
-                                            size="sm"
-                                            disabled={isBusy}
-                                            onClick={() =>
-                                              void handleConfirmLog(item)
+                                            Detalle o repuesto (opcional)
+                                          </label>
+                                          <input
+                                            id={`log-note-${item.key}`}
+                                            type="text"
+                                            maxLength={240}
+                                            value={logNote}
+                                            onChange={(e) =>
+                                              setLogNote(e.target.value)
                                             }
-                                            className="h-8 px-3 text-xs"
-                                          >
-                                            {isBusy ? (
-                                              <Loader2
-                                                className="h-3.5 w-3.5 animate-spin"
-                                                aria-hidden="true"
-                                              />
-                                            ) : (
-                                              "Guardar registro"
-                                            )}
-                                          </Button>
+                                            placeholder={getNotePlaceholder(item.systemKey)}
+                                            className="h-9 w-full rounded-xl border border-[#ADE8F4] bg-white px-3 text-xs text-[#0B132B]"
+                                          />
+                                        </div>
+
+                                        <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                                          <span className="text-[10px] font-medium text-[#4A5872]">
+                                            Quedará como &ldquo;Registrado por ti&rdquo;
+                                          </span>
+                                          <div className="flex items-center gap-2">
+                                            <Button
+                                              type="button"
+                                              variant="ghost"
+                                              size="sm"
+                                              onClick={() => setLoggingKey(null)}
+                                              className="h-8 text-xs"
+                                            >
+                                              Cancelar
+                                            </Button>
+                                            <Button
+                                              type="button"
+                                              size="sm"
+                                              disabled={isBusy}
+                                              onClick={() =>
+                                                void handleConfirmLog(item)
+                                              }
+                                              className="h-8 px-3 text-xs"
+                                            >
+                                              {isBusy ? (
+                                                <Loader2
+                                                  className="h-3.5 w-3.5 animate-spin"
+                                                  aria-hidden="true"
+                                                />
+                                              ) : (
+                                                "Marcar como al día"
+                                              )}
+                                            </Button>
+                                          </div>
                                         </div>
                                       </div>
                                     )}
@@ -1548,17 +1640,51 @@ function BikeMaintenanceDrawerInner({
             Transferencia pendiente
           </Button>
         ) : pendingAlertsCount > 0 ? (
-          <Link
-            href={`/buscar?servicio=mantencion-general&${bookingBaseQuery}&pauta=1`}
+          onNavigateSearch ? (
+            <button
+              type="button"
+              onClick={() => {
+                const sp = new URLSearchParams(bookingBaseQuery);
+                sp.set("servicio", "mantencion-general");
+                sp.set("pauta", "1");
+                onNavigateSearch(sp);
+              }}
+              className={cn(
+                buttonVariants({ variant: "primary", size: "md" }),
+                "shrink-0 cursor-pointer"
+              )}
+            >
+              <CalendarPlus className="h-4 w-4" aria-hidden="true" />
+              Agendar mantención ({pendingAlertsCount}{" "}
+              {pendingAlertsCount === 1 ? "pieza" : "piezas"})
+            </button>
+          ) : (
+            <Link
+              href={`/buscar?servicio=mantencion-general&${bookingBaseQuery}&pauta=1`}
+              className={cn(
+                buttonVariants({ variant: "primary", size: "md" }),
+                "shrink-0"
+              )}
+            >
+              <CalendarPlus className="h-4 w-4" aria-hidden="true" />
+              Agendar mantención ({pendingAlertsCount}{" "}
+              {pendingAlertsCount === 1 ? "pieza" : "piezas"})
+            </Link>
+          )
+        ) : onNavigateSearch ? (
+          <button
+            type="button"
+            onClick={() => {
+              onNavigateSearch(new URLSearchParams(bookingBaseQuery));
+            }}
             className={cn(
               buttonVariants({ variant: "primary", size: "md" }),
-              "shrink-0"
+              "shrink-0 cursor-pointer"
             )}
           >
             <CalendarPlus className="h-4 w-4" aria-hidden="true" />
-            Agendar mantención ({pendingAlertsCount}{" "}
-            {pendingAlertsCount === 1 ? "pieza" : "piezas"})
-          </Link>
+            Agendar mantención
+          </button>
         ) : (
           <Link
             href={`/buscar?${bookingBaseQuery}`}
@@ -1585,6 +1711,7 @@ export function BikeMaintenanceDrawer({
   isTransferPending,
   open,
   onOpenChange,
+  onNavigateSearch,
 }: BikeMaintenanceDrawerProps) {
   const isDesktop = useIsDesktop();
 
@@ -1609,6 +1736,14 @@ export function BikeMaintenanceDrawer({
             bikeServiceHistory={bikeServiceHistory}
             defaultCommuneSlug={defaultCommuneSlug}
             isTransferPending={isTransferPending}
+            onNavigateSearch={
+              onNavigateSearch
+                ? (params) => {
+                    onOpenChange(false);
+                    onNavigateSearch(params);
+                  }
+                : undefined
+            }
           />
         )}
       </DrawerContent>

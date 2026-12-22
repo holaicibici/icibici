@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUpDown, Bike, Disc3, MapPin, Search, Settings2, Wrench } from "lucide-react";
+import { ArrowUpDown, Bike, Disc3, Loader2, MapPin, Search, Settings2, Wrench } from "lucide-react";
 import { BIKE_TYPES, SERVICE_GROUPS } from "@/lib/catalog";
 import { findBestLocationMatch, type LocationOption } from "@/lib/locations";
 import { LocationAutocomplete } from "@/components/search/LocationAutocomplete";
@@ -19,6 +19,8 @@ interface SearchFilterBarProps {
   initialBikeId?: string;
   initialPauta?: string;
   initialPieza?: string;
+  isLoading?: boolean;
+  onSearch?: (params: URLSearchParams) => void;
 }
 
 export function SearchFilterBar({
@@ -32,8 +34,11 @@ export function SearchFilterBar({
   initialBikeId,
   initialPauta,
   initialPieza,
+  isLoading = false,
+  onSearch,
 }: SearchFilterBarProps) {
   const router = useRouter();
+  const [isPending, startTransition] = React.useTransition();
   const [servicio, setServicio] = React.useState(initialService);
   const [locationQuery, setLocationQuery] = React.useState(initialLocationLabel);
   const [selectedLocation, setSelectedLocation] =
@@ -82,7 +87,14 @@ export function SearchFilterBar({
         if (initialPieza) params.set("pieza", initialPieza);
       }
     }
-    router.push(`/buscar?${params.toString()}`);
+    if (onSearch) {
+      onSearch(params);
+      return;
+    }
+
+    startTransition(() => {
+      router.push(`/buscar?${params.toString()}`);
+    });
   }
 
   return (
@@ -223,9 +235,23 @@ export function SearchFilterBar({
           </select>
         </div>
 
-        <Button type="submit" size="md" className="h-11 w-full px-6 lg:w-auto">
-          <Search className="h-4 w-4" aria-hidden="true" />
-          Actualizar búsqueda
+        <Button
+          type="submit"
+          size="md"
+          disabled={isPending || isLoading}
+          className="h-11 w-full px-6 lg:w-auto"
+        >
+          {isPending || isLoading ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              Actualizando...
+            </>
+          ) : (
+            <>
+              <Search className="h-4 w-4" aria-hidden="true" />
+              Actualizar búsqueda
+            </>
+          )}
         </Button>
       </div>
     </form>

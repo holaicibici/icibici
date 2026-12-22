@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Bike, MapPin, Plus, Search, Wrench } from "lucide-react";
+import { Bike, Loader2, MapPin, Plus, Search, Wrench } from "lucide-react";
 import { BIKE_TYPES, SERVICE_GROUPS } from "@/lib/catalog";
 import { findBestLocationMatch, type LocationOption } from "@/lib/locations";
 import { LocationAutocomplete } from "@/components/search/LocationAutocomplete";
@@ -21,14 +21,17 @@ interface QuickSearchWithSessionProps {
   bikes: AccountBikeOption[];
   defaultCommune: string;
   onManageBikes?: () => void;
+  onSearch?: (params: URLSearchParams) => void;
 }
 
 export function QuickSearchWithSession({
   bikes,
   defaultCommune,
   onManageBikes,
+  onSearch,
 }: QuickSearchWithSessionProps) {
   const router = useRouter();
+  const [isPending, startTransition] = React.useTransition();
   const [servicio, setServicio] = React.useState("mantencion-general");
   const [selectedBikeId, setSelectedBikeId] = React.useState<string>(
     bikes[0] ? String(bikes[0].id) : ""
@@ -75,7 +78,14 @@ export function QuickSearchWithSession({
       }
     }
 
-    router.push(`/buscar?${params.toString()}`);
+    if (onSearch) {
+      onSearch(params);
+      return;
+    }
+
+    startTransition(() => {
+      router.push(`/buscar?${params.toString()}`);
+    });
   }
 
   return (
@@ -192,9 +202,23 @@ export function QuickSearchWithSession({
           />
         </div>
 
-        <Button type="submit" size="lg" className="h-12 w-full shrink-0 px-6 lg:w-auto">
-          <Search className="h-4 w-4" aria-hidden="true" />
-          Buscar talleres
+        <Button
+          type="submit"
+          size="lg"
+          disabled={isPending}
+          className="h-12 w-full shrink-0 px-6 lg:w-auto"
+        >
+          {isPending ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              Buscando...
+            </>
+          ) : (
+            <>
+              <Search className="h-4 w-4" aria-hidden="true" />
+              Buscar talleres
+            </>
+          )}
         </Button>
       </div>
 

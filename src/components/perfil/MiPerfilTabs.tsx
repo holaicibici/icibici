@@ -171,6 +171,7 @@ interface MiPerfilTabsProps {
   hideTabBar?: boolean;
   initialMaintenanceBikeId?: number | null;
   onConsumeInitialMaintenanceBikeId?: () => void;
+  onNavigateSearch?: (params: URLSearchParams) => void;
 }
 
 const TRANSFER_BLOCKING_STATUSES: ReadonlySet<string> = new Set([
@@ -983,6 +984,7 @@ export function MiPerfilTabs({
   hideTabBar = false,
   initialMaintenanceBikeId = null,
   onConsumeInitialMaintenanceBikeId,
+  onNavigateSearch,
 }: MiPerfilTabsProps) {
   const router = useRouter();
   const [activeTab, setActiveTab] = React.useState<PerfilTabKey>(initialTab);
@@ -1690,22 +1692,6 @@ export function MiPerfilTabs({
                             />
                             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#4A5872]">
                               <div className="flex flex-wrap items-center gap-2.5 tabular-nums">
-                                <span className="inline-flex items-center gap-1 font-semibold text-emerald-800">
-                                  <span
-                                    aria-hidden="true"
-                                    className="h-2 w-2 rounded-full bg-emerald-500"
-                                  />
-                                  {report.summary.okCount} al día
-                                </span>
-                                {report.summary.warningCount > 0 && (
-                                  <span className="inline-flex items-center gap-1 font-semibold text-amber-900">
-                                    <span
-                                      aria-hidden="true"
-                                      className="h-2 w-2 rounded-full bg-amber-500"
-                                    />
-                                    {report.summary.warningCount} revisar
-                                  </span>
-                                )}
                                 {report.summary.dangerCount > 0 && (
                                   <span className="inline-flex items-center gap-1 font-semibold text-rose-800">
                                     <span
@@ -1716,10 +1702,23 @@ export function MiPerfilTabs({
                                     {report.summary.dangerCount > 1 ? "s" : ""}
                                   </span>
                                 )}
+                                {report.summary.warningCount > 0 && (
+                                  <span className="inline-flex items-center gap-1 font-semibold text-amber-900">
+                                    <span
+                                      aria-hidden="true"
+                                      className="h-2 w-2 rounded-full bg-amber-500"
+                                    />
+                                    {report.summary.warningCount} revisar
+                                  </span>
+                                )}
+                                <span className="inline-flex items-center gap-1 font-semibold text-emerald-800">
+                                  <span
+                                    aria-hidden="true"
+                                    className="h-2 w-2 rounded-full bg-emerald-500"
+                                  />
+                                  {report.summary.okCount} al día
+                                </span>
                               </div>
-                              <span className="font-medium text-[#023E8A]">
-                                {report.nextVisit.summaryText}
-                              </span>
                             </div>
                           </div>
 
@@ -1833,6 +1832,31 @@ export function MiPerfilTabs({
                           >
                             Transferencia pendiente
                           </Button>
+                        ) : onNavigateSearch ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const sp = new URLSearchParams();
+                              sp.set("servicio", "mantencion-general");
+                              sp.set("tipo", bike.bike_type_slug);
+                              sp.set("comuna", defaultCommune);
+                              sp.set("bici", String(bike.id));
+                              if (
+                                report.summary.dangerCount +
+                                  report.summary.warningCount >
+                                0
+                              ) {
+                                sp.set("pauta", "1");
+                              }
+                              onNavigateSearch(sp);
+                            }}
+                            className={cn(
+                              buttonVariants({ variant: "primary", size: "md" }),
+                              "w-full cursor-pointer"
+                            )}
+                          >
+                            Agendar mantención
+                          </button>
                         ) : (
                           <Link
                             href={`/buscar?tipo=${bike.bike_type_slug}&comuna=${defaultCommune}&bici=${bike.id}${
@@ -2079,6 +2103,7 @@ export function MiPerfilTabs({
             onConsumeInitialMaintenanceBikeId?.();
           }
         }}
+        onNavigateSearch={onNavigateSearch}
       />
     </section>
   );

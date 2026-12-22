@@ -12,25 +12,56 @@ import { createClient } from "@/lib/supabase/server";
 interface MiCuentaPageProps {
   searchParams: Promise<{
     tab?: string;
+    servicio?: string;
+    comuna?: string;
+    ubicacion?: string;
+    tipo?: string;
+    frenos?: string;
+    transmision?: string;
+    orden?: string;
+    bici?: string;
+    pauta?: string;
+    pieza?: string;
+    taller?: string;
   }>;
 }
 
-function normalizeView(raw?: string): AccountViewKey {
+function normalizeView(raw?: string): AccountViewKey | "buscar" {
   if (
     raw === "inicio" ||
     raw === "bicicletas" ||
     raw === "reservas" ||
-    raw === "historial"
+    raw === "historial" ||
+    raw === "buscar"
   ) {
     return raw;
   }
   return "inicio";
 }
 
+function buildSearchQueryFromParams(
+  params: Awaited<MiCuentaPageProps["searchParams"]>
+): string {
+  const sp = new URLSearchParams();
+  if (params.servicio) sp.set("servicio", params.servicio);
+  if (params.comuna) sp.set("comuna", params.comuna);
+  if (params.ubicacion) sp.set("ubicacion", params.ubicacion);
+  if (params.tipo) sp.set("tipo", params.tipo);
+  if (params.frenos) sp.set("frenos", params.frenos);
+  if (params.transmision) sp.set("transmision", params.transmision);
+  if (params.orden) sp.set("orden", params.orden);
+  if (params.bici) sp.set("bici", params.bici);
+  if (params.pauta) sp.set("pauta", params.pauta);
+  if (params.pieza) sp.set("pieza", params.pieza);
+  return sp.toString();
+}
+
 async function MiCuentaContent({ searchParams }: MiCuentaPageProps) {
   await io();
   const params = await searchParams;
   const initialView = normalizeView(params.tab);
+  const initialSearchQuery =
+    initialView === "buscar" ? buildSearchQueryFromParams(params) : "";
 
   const supabase = await createClient();
   const {
@@ -195,6 +226,8 @@ async function MiCuentaContent({ searchParams }: MiCuentaPageProps) {
   return (
     <CyclistDashboardShell
       initialView={initialView}
+      initialSearchQuery={initialSearchQuery}
+      initialTaller={params.taller}
       user={{
         id: user.id,
         email: user.email ?? "",
