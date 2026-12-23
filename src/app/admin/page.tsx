@@ -2,10 +2,9 @@ import { Suspense } from "react";
 import { io } from "next/cache";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Navbar } from "@/components/layout/Navbar";
-import { Footer } from "@/components/layout/Footer";
 import { SuspendedAccountBanner } from "@/components/auth/SuspendedAccountBanner";
 import { SuperadminDashboardClient } from "@/components/admin/SuperadminDashboardClient";
+import type { ProfileDrawerUser } from "@/components/perfil/ProfileDrawer";
 import type {
   AdminAuditLogItem,
   AdminBikeItem,
@@ -15,6 +14,7 @@ import type {
   AdminTabKey,
   AdminUserItem,
   AdminWorkshopItem,
+  AdminWorkshopOpeningDay,
 } from "@/components/admin/types";
 import { buttonVariants } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/server";
@@ -27,10 +27,14 @@ interface AdminPageProps {
 }
 
 function normalizeTab(raw?: string): AdminTabKey {
+  if (raw === "clientes") {
+    return "ciclistas";
+  }
   if (
     raw === "resumen" ||
     raw === "talleres" ||
-    raw === "clientes" ||
+    raw === "ciclistas" ||
+    raw === "equipo" ||
     raw === "reservas" ||
     raw === "cupones" ||
     raw === "resenas" ||
@@ -39,6 +43,15 @@ function normalizeTab(raw?: string): AdminTabKey {
     return raw;
   }
   return "resumen";
+}
+
+function parseOpeningHours(
+  raw: unknown
+): Record<string, AdminWorkshopOpeningDay> | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return null;
+  }
+  return raw as Record<string, AdminWorkshopOpeningDay>;
 }
 
 async function AdminDashboardContent({ searchParams }: AdminPageProps) {
@@ -57,29 +70,39 @@ async function AdminDashboardContent({ searchParams }: AdminPageProps) {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("role, is_suspended, suspended_reason")
+    .select(
+      "role, full_name, phone, preferred_commune_slug, preferred_notification_channel, avatar_url, is_suspended, suspended_reason"
+    )
     .eq("id", user.id)
     .maybeSingle();
 
   if (profile?.is_suspended) {
-    return <SuspendedAccountBanner reason={profile.suspended_reason} />;
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-[#F7FBFE] p-6">
+        <div className="w-full max-w-xl">
+          <SuspendedAccountBanner reason={profile.suspended_reason} />
+        </div>
+      </div>
+    );
   }
 
   if (profile?.role !== "admin") {
     return (
-      <div className="rounded-3xl border border-[#ADE8F4] bg-white p-10 text-center space-y-4">
-        <h1 className="text-2xl font-extrabold text-[#023E8A]">
-          Acceso restringido
-        </h1>
-        <p className="mx-auto max-w-md text-sm text-[#4A5872]">
-          Esta sección es exclusiva para el equipo administrador de icibici.
-        </p>
-        <Link
-          href="/mi-cuenta"
-          className={cn(buttonVariants({ variant: "primary", size: "md" }))}
-        >
-          Volver a Mi cuenta
-        </Link>
+      <div className="flex min-h-dvh items-center justify-center bg-[#F7FBFE] p-6">
+        <div className="w-full max-w-md rounded-3xl bg-white p-10 text-center shadow-[0_12px_32px_rgba(2,62,138,0.08)] space-y-4">
+          <h1 className="text-2xl font-extrabold text-[#023E8A]">
+            Acceso restringido
+          </h1>
+          <p className="mx-auto text-sm text-[#4A5872]">
+            Esta sección es exclusiva para el equipo administrador de icibici.
+          </p>
+          <Link
+            href="/mi-cuenta"
+            className={cn(buttonVariants({ variant: "primary", size: "md" }))}
+          >
+            Volver a Mi cuenta
+          </Link>
+        </div>
       </div>
     );
   }
@@ -104,22 +127,36 @@ async function AdminDashboardContent({ searchParams }: AdminPageProps) {
         commune_slug,
         address,
         phone,
+        description,
+        photo_path,
         status,
         rejection_reason,
         supported_bike_types,
+        supported_brakes,
+        supported_drivetrains,
+        all_brands,
+        supported_brands,
+        authorized_brands,
+        opening_hours,
+        mp_connected,
+        mp_live_mode,
+        max_daily_bikes,
+        min_advance_hours,
         rating_avg,
         review_count,
         commission_rate_pct,
         is_featured,
         created_at,
-        workshop_services(service_slug, price_clp, active)
+        workshop_services(service_slug, price_clp, estimated_delivery, includes_description, active, is_custom, custom_label, custom_category)
       `
       )
       .order("created_at", { ascending: false }),
     supabase.rpc("admin_list_users"),
     supabase
       .from("bikes")
-      .select("id, user_id, nickname, brand, model, bike_type_slug, archived_at")
+      .select(
+        "id, user_id, nickname, brand, model, bike_type_slug, odometer_km, usage_condition, archived_at"
+      )
       .order("created_at", { ascending: false }),
     supabase
       .from("bookings")
@@ -197,15 +234,38 @@ async function AdminDashboardContent({ searchParams }: AdminPageProps) {
     commune_slug: row.commune_slug,
     address: row.address,
     phone: row.phone,
+    description: row.description,
+    photo_path: row.photo_path,
     status: row.status,
     rejection_reason: row.rejection_reason,
-    supported_bike_types: row.supported_bike_types,
+    supported_bike_types: row.supported_bike_types ?? [],
+    supported_brakes: row.supported_brakes ?? [],
+    supported_drivetrains: row.supported_drivetrains ?? [],
+    all_brands: Boolean(row.all_brands),
+    supported_brands: row.supported_brands ?? [],
+    authorized_brands: row.authorized_brands ?? [],
+    opening_hours: parseOpeningHours(row.opening_hours),
+    mp_connected: Boolean(row.mp_connected),
+    mp_live_mode: Boolean(row.mp_live_mode),
+    max_daily_bikes: Number(row.max_daily_bikes ?? 0),
+    min_advance_hours: Number(row.min_advance_hours ?? 0),
     rating_avg: Number(row.rating_avg),
     review_count: row.review_count,
     commission_rate_pct: Number(row.commission_rate_pct),
     is_featured: Boolean(row.is_featured),
     created_at: row.created_at,
-    services: Array.isArray(row.workshop_services) ? row.workshop_services : [],
+    services: Array.isArray(row.workshop_services)
+      ? row.workshop_services.map((s) => ({
+          service_slug: s.service_slug,
+          price_clp: Number(s.price_clp),
+          estimated_delivery: s.estimated_delivery ?? null,
+          includes_description: s.includes_description ?? null,
+          active: Boolean(s.active),
+          is_custom: Boolean(s.is_custom),
+          custom_label: s.custom_label ?? null,
+          custom_category: s.custom_category ?? null,
+        }))
+      : [],
   }));
 
   const users: AdminUserItem[] = (userRows ?? []).map((u) => ({
@@ -213,8 +273,7 @@ async function AdminDashboardContent({ searchParams }: AdminPageProps) {
     email: u.email ?? "",
     full_name: u.full_name ?? "",
     phone: u.phone,
-    role:
-      u.role === "admin" || u.role === "workshop" ? u.role : "cyclist",
+    role: u.role === "admin" || u.role === "workshop" ? u.role : "cyclist",
     preferred_commune_slug: u.preferred_commune_slug,
     is_suspended: Boolean(u.is_suspended),
     suspended_reason: u.suspended_reason,
@@ -234,6 +293,8 @@ async function AdminDashboardContent({ searchParams }: AdminPageProps) {
     brand: b.brand,
     model: b.model,
     bike_type_slug: b.bike_type_slug,
+    odometer_km: Number(b.odometer_km ?? 0),
+    usage_condition: b.usage_condition ?? "normal",
     archived_at: b.archived_at,
   }));
 
@@ -313,11 +374,23 @@ async function AdminDashboardContent({ searchParams }: AdminPageProps) {
     created_at: a.created_at,
   }));
 
+  const profileUser: ProfileDrawerUser = {
+    id: user.id,
+    email: user.email ?? "admin@icibici.cl",
+    fullName: profile.full_name ?? "",
+    phone: profile.phone ?? null,
+    preferredCommuneSlug: profile.preferred_commune_slug ?? null,
+    preferredNotificationChannel:
+      profile.preferred_notification_channel ?? "email",
+    avatarUrl: profile.avatar_url ?? null,
+    role: profile.role,
+  };
+
   return (
     <SuperadminDashboardClient
       initialTab={initialTab}
+      user={profileUser}
       currentAdminId={user.id}
-      currentAdminEmail={user.email ?? "admin@icibici.cl"}
       workshops={workshops}
       users={users}
       bikes={bikes}
@@ -331,22 +404,16 @@ async function AdminDashboardContent({ searchParams }: AdminPageProps) {
 
 export default function AdminPage({ searchParams }: AdminPageProps) {
   return (
-    <div className="flex min-h-screen flex-col bg-[#F7FBFE]">
-      <Navbar />
-      <main className="flex-1 py-8 sm:py-12">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <Suspense
-            fallback={
-              <div className="rounded-3xl border border-[#ADE8F4] bg-white p-8 text-sm text-[#4A5872]">
-                Cargando centro de control Superadmin...
-              </div>
-            }
-          >
-            <AdminDashboardContent searchParams={searchParams} />
-          </Suspense>
+    <Suspense
+      fallback={
+        <div className="flex min-h-dvh items-center justify-center bg-[#F7FBFE] p-6">
+          <div className="rounded-3xl bg-white px-8 py-6 text-sm font-medium text-[#4A5872] shadow-[0_10px_28px_rgba(2,62,138,0.06)]">
+            Cargando centro de control Superadmin...
+          </div>
         </div>
-      </main>
-      <Footer />
-    </div>
+      }
+    >
+      <AdminDashboardContent searchParams={searchParams} />
+    </Suspense>
   );
 }

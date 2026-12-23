@@ -4,7 +4,6 @@ import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
-  Bike,
   Calendar,
   CalendarCheck,
   CreditCard,
@@ -343,20 +342,8 @@ export function WorkshopAppFrame({
             );
           })}
 
-          <div className="my-3 border-t border-[#E6EFF6] pt-3 space-y-1.5">
-            <Link
-              href="/mi-cuenta"
-              title={collapsed ? "Mi cuenta" : undefined}
-              aria-label="Mi cuenta"
-              className={cn(
-                "flex min-h-11 w-full items-center rounded-xl text-sm font-semibold text-[#0077B6] transition-colors hover:bg-[#CAF0F8]/40 hover:text-[#023E8A]",
-                collapsed ? "justify-center px-2" : "gap-3 px-3.5"
-              )}
-            >
-              <Bike className="h-4 w-4 shrink-0" aria-hidden="true" />
-              {!collapsed && <span>Mi cuenta</span>}
-            </Link>
-            {sessionUser.role === "admin" && (
+          {sessionUser.role === "admin" && (
+            <div className="my-3 border-t border-[#E6EFF6] pt-3 space-y-1.5">
               <Link
                 href="/admin"
                 title={collapsed ? "Panel Admin" : undefined}
@@ -369,8 +356,8 @@ export function WorkshopAppFrame({
                 <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
                 {!collapsed && <span>Panel Admin</span>}
               </Link>
-            )}
-          </div>
+            </div>
+          )}
         </nav>
 
         {/* Sidebar bottom user card + sign out */}
@@ -446,12 +433,6 @@ export function WorkshopAppFrame({
         </Link>
 
         <div className="flex items-center gap-2">
-          <Link
-            href="/mi-cuenta"
-            className="rounded-full border border-[#ADE8F4] bg-white px-3 py-1.5 text-xs font-bold text-[#0077B6]"
-          >
-            Mi cuenta
-          </Link>
           {sessionUser.role === "admin" && (
             <Link
               href="/admin"

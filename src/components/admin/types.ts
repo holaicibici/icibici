@@ -1,7 +1,8 @@
 export type AdminTabKey =
   | "resumen"
   | "talleres"
-  | "clientes"
+  | "ciclistas"
+  | "equipo"
   | "reservas"
   | "cupones"
   | "resenas"
@@ -12,6 +13,23 @@ export interface AdminActionFeedback {
   success?: string;
 }
 
+export interface AdminWorkshopServiceItem {
+  service_slug: string;
+  price_clp: number;
+  estimated_delivery: string | null;
+  includes_description: string | null;
+  active: boolean;
+  is_custom: boolean;
+  custom_label: string | null;
+  custom_category: string | null;
+}
+
+export interface AdminWorkshopOpeningDay {
+  open?: string;
+  close?: string;
+  closed?: boolean;
+}
+
 export interface AdminWorkshopItem {
   id: number;
   slug: string;
@@ -20,19 +38,27 @@ export interface AdminWorkshopItem {
   commune_slug: string;
   address: string;
   phone: string | null;
+  description: string | null;
+  photo_path: string | null;
   status: string;
   rejection_reason: string | null;
   supported_bike_types: string[];
+  supported_brakes: string[];
+  supported_drivetrains: string[];
+  all_brands: boolean;
+  supported_brands: string[];
+  authorized_brands: string[];
+  opening_hours: Record<string, AdminWorkshopOpeningDay> | null;
+  mp_connected: boolean;
+  mp_live_mode: boolean;
+  max_daily_bikes: number;
+  min_advance_hours: number;
   rating_avg: number;
   review_count: number;
   commission_rate_pct: number;
   is_featured: boolean;
   created_at: string;
-  services: {
-    service_slug: string;
-    price_clp: number;
-    active: boolean;
-  }[];
+  services: AdminWorkshopServiceItem[];
 }
 
 export interface AdminUserItem {
@@ -60,6 +86,8 @@ export interface AdminBikeItem {
   brand: string;
   model: string | null;
   bike_type_slug: string;
+  odometer_km: number;
+  usage_condition: string;
   archived_at: string | null;
 }
 

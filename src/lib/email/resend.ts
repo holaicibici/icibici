@@ -1,5 +1,6 @@
 import { Resend, type Attachment } from "resend";
 import {
+  buildAdminNewWorkshopApplicationEmail,
   buildBikeReadyQrEmail,
   buildBikeTransferAcceptedEmail,
   buildBikeTransferReceivedEmail,
@@ -11,6 +12,7 @@ import {
   buildWorkshopDecisionEmail,
   buildWorkshopNewBookingEmail,
   injectTestOverrideBanner,
+  type AdminNewWorkshopApplicationEmailInput,
   type BikeReadyQrEmailInput,
   type BikeTransferDecisionEmailInput,
   type BikeTransferReceivedEmailInput,
@@ -218,5 +220,14 @@ export async function sendBikeTransferRejectedEmail(
 ): Promise<SendEmailResult> {
   const accountUrl = `${getSiteBaseUrl()}/mi-cuenta?tab=bicicletas`;
   const msg = buildBikeTransferRejectedEmail({ ...data, accountUrl });
+  return sendTransactionalEmail({ to, ...msg });
+}
+
+export async function sendAdminNewWorkshopApplicationEmail(
+  to: string,
+  data: Omit<AdminNewWorkshopApplicationEmailInput, "adminUrl">
+): Promise<SendEmailResult> {
+  const adminUrl = `${getSiteBaseUrl()}/admin?tab=talleres`;
+  const msg = buildAdminNewWorkshopApplicationEmail({ ...data, adminUrl });
   return sendTransactionalEmail({ to, ...msg });
 }

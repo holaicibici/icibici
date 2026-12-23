@@ -1,29 +1,18 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  AlertCircle,
-  CalendarCheck,
-  CheckCircle2,
-  ExternalLink,
-  History,
-  LayoutDashboard,
-  MessageSquareWarning,
-  ShieldCheck,
-  Store,
-  Tag,
-  Users,
-} from "lucide-react";
-import { cn } from "@/lib/utils";
+import { AlertCircle, CheckCircle2 } from "lucide-react";
+import { AdminAppFrame } from "@/components/admin/AdminAppFrame";
 import { AdminOverviewSection } from "@/components/admin/AdminOverviewSection";
 import { AdminWorkshopsSection } from "@/components/admin/AdminWorkshopsSection";
-import { AdminUsersSection } from "@/components/admin/AdminUsersSection";
+import { AdminCyclistsSection } from "@/components/admin/AdminCyclistsSection";
+import { AdminTeamSection } from "@/components/admin/AdminTeamSection";
 import { AdminBookingsSection } from "@/components/admin/AdminBookingsSection";
 import { AdminCouponsSection } from "@/components/admin/AdminCouponsSection";
 import { AdminReviewsSection } from "@/components/admin/AdminReviewsSection";
 import { AdminAuditSection } from "@/components/admin/AdminAuditSection";
+import type { ProfileDrawerUser } from "@/components/perfil/ProfileDrawer";
 import type {
   AdminActionFeedback,
   AdminAuditLogItem,
@@ -39,8 +28,8 @@ import { ACTIVE_BOOKING_STATUSES } from "@/lib/bookings";
 
 interface SuperadminDashboardClientProps {
   initialTab: AdminTabKey;
+  user: ProfileDrawerUser;
   currentAdminId: string;
-  currentAdminEmail: string;
   workshops: AdminWorkshopItem[];
   users: AdminUserItem[];
   bikes: AdminBikeItem[];
@@ -57,17 +46,22 @@ const SECTION_META: Record<
   resumen: {
     title: "Centro de Control Superadmin",
     subtitle:
-      "Visión general de ventas, comisiones, red de talleres, clientes y actividad reciente.",
+      "Visión general de ventas, comisiones, red de talleres, ciclistas y actividad reciente.",
   },
   talleres: {
-    title: "Talleres y comisiones",
+    title: "Talleres y postulaciones",
     subtitle:
-      "Aprueba nuevas postulaciones, ajusta la comisión % por taller y destaca aliados en el buscador.",
+      "Revisa solicitudes pendientes, servicios declarados, comisiones % y visibilidad en el buscador.",
   },
-  clientes: {
-    title: "Clientes y equipo",
+  ciclistas: {
+    title: "Ciclistas",
     subtitle:
-      "Consulta ciclistas, dueños de taller y administradores; suspende cuentas o asigna nuevos admins.",
+      "Catálogo paginado de clientes ciclistas, sus bicicletas registradas, gasto histórico y moderación.",
+  },
+  equipo: {
+    title: "Equipo icibici",
+    subtitle:
+      "Gestiona los administradores de la plataforma y consulta las cuentas de dueños de taller.",
   },
   reservas: {
     title: "Reservas globales",
@@ -93,8 +87,8 @@ const SECTION_META: Record<
 
 export function SuperadminDashboardClient({
   initialTab,
+  user,
   currentAdminId,
-  currentAdminEmail,
   workshops,
   users,
   bikes,
@@ -107,12 +101,19 @@ export function SuperadminDashboardClient({
   const [activeTab, setActiveTab] = React.useState<AdminTabKey>(initialTab);
   const [feedback, setFeedback] = React.useState<AdminActionFeedback>({});
 
-  const pendingWorkshopsCount = workshops.filter(
-    (w) => w.status === "pending"
-  ).length;
-  const activeBookingsCount = bookings.filter((b) =>
-    ACTIVE_BOOKING_STATUSES.has(b.status)
-  ).length;
+  const counts = React.useMemo(
+    () => ({
+      pendingWorkshops: workshops.filter((w) => w.status === "pending").length,
+      cyclists: users.filter((u) => u.role === "cyclist").length,
+      admins: users.filter((u) => u.role === "admin").length,
+      activeBookings: bookings.filter((b) =>
+        ACTIVE_BOOKING_STATUSES.has(b.status)
+      ).length,
+      activeCoupons: coupons.filter((c) => c.active).length,
+      reviews: reviews.length,
+    }),
+    [workshops, users, bookings, coupons, reviews]
+  );
 
   function selectTab(nextTab: AdminTabKey) {
     setActiveTab(nextTab);
@@ -121,202 +122,115 @@ export function SuperadminDashboardClient({
       const url = new URL(window.location.href);
       url.searchParams.set("tab", nextTab);
       window.history.replaceState(null, "", url.toString());
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
   }
-
-  const navItems: {
-    key: AdminTabKey;
-    label: string;
-    icon: React.ComponentType<{ className?: string }>;
-    badge?: number;
-    badgeTone?: "amber" | "blue";
-  }[] = [
-    { key: "resumen", label: "Resumen", icon: LayoutDashboard },
-    {
-      key: "talleres",
-      label: "Talleres",
-      icon: Store,
-      badge: pendingWorkshopsCount > 0 ? pendingWorkshopsCount : undefined,
-      badgeTone: "amber",
-    },
-    { key: "clientes", label: "Clientes y equipo", icon: Users, badge: users.length, badgeTone: "blue" },
-    {
-      key: "reservas",
-      label: "Reservas",
-      icon: CalendarCheck,
-      badge: activeBookingsCount > 0 ? activeBookingsCount : undefined,
-      badgeTone: "blue",
-    },
-    { key: "cupones", label: "Cupones", icon: Tag, badge: coupons.length, badgeTone: "blue" },
-    { key: "resenas", label: "Reseñas", icon: MessageSquareWarning, badge: reviews.length, badgeTone: "blue" },
-    { key: "auditoria", label: "Auditoría", icon: History },
-  ];
 
   const meta = SECTION_META[activeTab];
 
   return (
-    <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-      {/* Left Sidebar (Desktop) & Top Rail (Mobile/Tablet) */}
-      <aside className="w-full shrink-0 lg:sticky lg:top-24 lg:w-64">
-        <div className="rounded-3xl border border-[#ADE8F4] bg-white p-4 shadow-[0_10px_30px_rgba(2,62,138,0.06)] space-y-4">
-          <div className="flex items-center gap-2.5 border-b border-[#E6EFF6] pb-3">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#023E8A] text-white">
-              <ShieldCheck className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-xs font-extrabold uppercase tracking-wider text-[#0077B6]">
-                Superadmin
-              </p>
-              <p className="truncate text-xs font-medium text-[#4A5872]">
-                {currentAdminEmail}
-              </p>
-            </div>
-          </div>
+    <AdminAppFrame
+      activeView={activeTab}
+      user={user}
+      counts={counts}
+      onSelectView={selectTab}
+      onProfileUpdated={() => router.refresh()}
+    >
+      <header className="space-y-1">
+        <h1 className="text-2xl font-extrabold tracking-tight text-[#023E8A] sm:text-3xl">
+          {meta.title}
+        </h1>
+        <p className="text-sm text-[#4A5872]">{meta.subtitle}</p>
+      </header>
 
-          <nav
-            aria-label="Navegación Superadmin"
-            className="flex gap-1.5 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0"
-          >
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.key;
-              return (
-                <button
-                  key={item.key}
-                  type="button"
-                  onClick={() => selectTab(item.key)}
-                  className={cn(
-                    "inline-flex shrink-0 items-center justify-between gap-2.5 rounded-2xl px-3.5 py-2.5 text-sm font-semibold transition-colors cursor-pointer lg:w-full",
-                    isActive
-                      ? "bg-[#023E8A] text-white shadow-sm"
-                      : "text-[#0B132B] hover:bg-[#CAF0F8]/60 hover:text-[#023E8A]"
-                  )}
-                >
-                  <span className="flex items-center gap-2.5">
-                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>{item.label}</span>
-                  </span>
-                  {item.badge !== undefined && (
-                    <span
-                      className={cn(
-                        "rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums",
-                        isActive
-                          ? "bg-white/20 text-white"
-                          : item.badgeTone === "amber"
-                            ? "bg-amber-100 text-amber-900"
-                            : "bg-[#CAF0F8] text-[#023E8A]"
-                      )}
-                    >
-                      {item.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </nav>
-
-          <div className="hidden border-t border-[#E6EFF6] pt-3 lg:block">
-            <Link
-              href="/buscar"
-              className="inline-flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold text-[#0077B6] hover:bg-[#F7FBFE]"
-            >
-              <span>Ver buscador público</span>
-              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
-          </div>
+      {feedback.error && (
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-2xl bg-rose-50 p-4 text-sm font-medium text-rose-900 shadow-[0_8px_20px_rgba(190,18,60,0.08)]"
+        >
+          <AlertCircle
+            className="mt-0.5 h-5 w-5 shrink-0 text-rose-600"
+            aria-hidden="true"
+          />
+          <span>{feedback.error}</span>
         </div>
-      </aside>
+      )}
 
-      {/* Main Content */}
-      <div className="min-w-0 flex-1 space-y-6">
-        <header className="space-y-1">
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#023E8A] sm:text-3xl">
-            {meta.title}
-          </h1>
-          <p className="text-sm text-[#4A5872]">{meta.subtitle}</p>
-        </header>
-
-        {feedback.error && (
-          <div
-            role="alert"
-            className="flex items-start gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm font-medium text-rose-900"
-          >
-            <AlertCircle
-              className="mt-0.5 h-5 w-5 shrink-0 text-rose-600"
-              aria-hidden="true"
-            />
-            <span>{feedback.error}</span>
-          </div>
-        )}
-
-        {feedback.success && (
-          <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium text-emerald-900">
-            <CheckCircle2
-              className="h-4 w-4 shrink-0 text-emerald-600"
-              aria-hidden="true"
-            />
-            <span>{feedback.success}</span>
-          </div>
-        )}
-
-        {activeTab === "resumen" && (
-          <AdminOverviewSection
-            workshops={workshops}
-            users={users}
-            bookings={bookings}
-            coupons={coupons}
-            reviews={reviews}
-            auditLogs={auditLogs}
-            onNavigateTab={selectTab}
+      {feedback.success && (
+        <div className="flex items-center gap-2.5 rounded-2xl bg-emerald-50 p-4 text-sm font-medium text-emerald-900 shadow-[0_8px_20px_rgba(5,150,105,0.08)]">
+          <CheckCircle2
+            className="h-4 w-4 shrink-0 text-emerald-600"
+            aria-hidden="true"
           />
-        )}
+          <span>{feedback.success}</span>
+        </div>
+      )}
 
-        {activeTab === "talleres" && (
-          <AdminWorkshopsSection
-            workshops={workshops}
-            users={users}
-            onFeedback={setFeedback}
-            onRefresh={() => router.refresh()}
-          />
-        )}
+      {activeTab === "resumen" && (
+        <AdminOverviewSection
+          workshops={workshops}
+          users={users}
+          bookings={bookings}
+          coupons={coupons}
+          reviews={reviews}
+          auditLogs={auditLogs}
+          onNavigateTab={selectTab}
+        />
+      )}
 
-        {activeTab === "clientes" && (
-          <AdminUsersSection
-            users={users}
-            bikes={bikes}
-            currentAdminId={currentAdminId}
-            onFeedback={setFeedback}
-            onRefresh={() => router.refresh()}
-          />
-        )}
+      {activeTab === "talleres" && (
+        <AdminWorkshopsSection
+          workshops={workshops}
+          users={users}
+          onFeedback={setFeedback}
+          onRefresh={() => router.refresh()}
+        />
+      )}
 
-        {activeTab === "reservas" && (
-          <AdminBookingsSection
-            bookings={bookings}
-            onFeedback={setFeedback}
-            onRefresh={() => router.refresh()}
-          />
-        )}
+      {activeTab === "ciclistas" && (
+        <AdminCyclistsSection
+          users={users}
+          bikes={bikes}
+          onFeedback={setFeedback}
+          onRefresh={() => router.refresh()}
+        />
+      )}
 
-        {activeTab === "cupones" && (
-          <AdminCouponsSection
-            coupons={coupons}
-            workshops={workshops}
-            onFeedback={setFeedback}
-            onRefresh={() => router.refresh()}
-          />
-        )}
+      {activeTab === "equipo" && (
+        <AdminTeamSection
+          users={users}
+          currentAdminId={currentAdminId}
+          onFeedback={setFeedback}
+          onRefresh={() => router.refresh()}
+        />
+      )}
 
-        {activeTab === "resenas" && (
-          <AdminReviewsSection
-            reviews={reviews}
-            onFeedback={setFeedback}
-            onRefresh={() => router.refresh()}
-          />
-        )}
+      {activeTab === "reservas" && (
+        <AdminBookingsSection
+          bookings={bookings}
+          onFeedback={setFeedback}
+          onRefresh={() => router.refresh()}
+        />
+      )}
 
-        {activeTab === "auditoria" && <AdminAuditSection logs={auditLogs} />}
-      </div>
-    </div>
+      {activeTab === "cupones" && (
+        <AdminCouponsSection
+          coupons={coupons}
+          workshops={workshops}
+          onFeedback={setFeedback}
+          onRefresh={() => router.refresh()}
+        />
+      )}
+
+      {activeTab === "resenas" && (
+        <AdminReviewsSection
+          reviews={reviews}
+          onFeedback={setFeedback}
+          onRefresh={() => router.refresh()}
+        />
+      )}
+
+      {activeTab === "auditoria" && <AdminAuditSection logs={auditLogs} />}
+    </AdminAppFrame>
   );
 }

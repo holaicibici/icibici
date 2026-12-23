@@ -19,6 +19,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { adminInterveneBookingAction } from "@/app/admin/actions";
+import { AdminPaginationBar } from "@/components/admin/AdminPaginationBar";
 import type {
   AdminActionFeedback,
   AdminBookingItem,
@@ -35,8 +36,11 @@ export function AdminBookingsSection({
   onFeedback,
   onRefresh,
 }: AdminBookingsSectionProps) {
+  const listTopRef = React.useRef<HTMLDivElement>(null);
   const [search, setSearch] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState("all");
+  const [page, setPage] = React.useState(1);
+  const [pageSize, setPageSize] = React.useState(10);
   const [reasons, setReasons] = React.useState<Record<number, string>>({});
   const [isPending, startTransition] = React.useTransition();
 
@@ -63,6 +67,13 @@ export function AdminBookingsSection({
     });
   }, [bookings, statusFilter, search]);
 
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const paginated = React.useMemo(
+    () => filtered.slice((safePage - 1) * pageSize, safePage * pageSize),
+    [filtered, safePage, pageSize]
+  );
+
   function handleIntervene(
     bookingId: number,
     action: "force_cancel_refund" | "force_complete" | "force_no_show"
@@ -80,8 +91,8 @@ export function AdminBookingsSection({
   }
 
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 gap-3 rounded-3xl border border-[#ADE8F4] bg-white p-4 sm:grid-cols-12">
+    <div ref={listTopRef} className="space-y-5 scroll-mt-6">
+      <div className="grid grid-cols-1 gap-3 rounded-3xl bg-white p-4 shadow-[0_10px_28px_rgba(2,62,138,0.06)] sm:grid-cols-12">
         <div className="relative sm:col-span-8">
           <Search
             className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#0077B6]"
@@ -90,38 +101,46 @@ export function AdminBookingsSection({
           <input
             type="search"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
             placeholder="Buscar por código (IB-...), ciclista o taller..."
             aria-label="Buscar reserva global"
-            className="h-10 w-full rounded-xl border border-[#ADE8F4] bg-[#F7FBFE] pl-10 pr-3 text-sm text-[#0B132B]"
+            className="h-10 w-full rounded-xl bg-[#F7FBFE] pl-10 pr-3 text-sm text-[#0B132B] focus-visible:outline-2 focus-visible:outline-[#0077B6]"
           />
         </div>
 
         <select
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
+          onChange={(e) => {
+            setStatusFilter(e.target.value);
+            setPage(1);
+          }}
           aria-label="Filtrar reservas por estado"
-          className="h-10 rounded-xl border border-[#ADE8F4] bg-[#F7FBFE] px-3 text-sm text-[#0B132B] sm:col-span-4"
+          className="h-10 rounded-xl bg-[#F7FBFE] px-3 text-sm text-[#0B132B] focus-visible:outline-2 focus-visible:outline-[#0077B6] sm:col-span-4"
         >
           <option value="all">Todas ({bookings.length})</option>
           <option value="active">Solo activas</option>
+          <option value="pending_payment">Pago pendiente</option>
           <option value="confirmed">Confirmadas</option>
           <option value="received">En taller</option>
           <option value="ready_for_pickup">Listas para retirar</option>
           <option value="completed">Entregadas</option>
           <option value="cancelled_by_workshop">Canceladas por taller/admin</option>
-          <option value="cancelled_by_user">Canceladas por ciclista</option>
+          <option value="cancelled_by_customer">Canceladas por ciclista</option>
           <option value="no_show">No-show</option>
+          <option value="expired">Pago expirado</option>
         </select>
       </div>
 
       {filtered.length === 0 ? (
-        <div className="rounded-3xl border border-[#ADE8F4] bg-white p-8 text-center text-sm text-[#4A5872]">
+        <div className="rounded-3xl bg-white p-8 text-center text-sm text-[#4A5872] shadow-[0_10px_28px_rgba(2,62,138,0.06)]">
           No hay reservas que coincidan con el filtro aplicado.
         </div>
       ) : (
         <div className="space-y-4">
-          {filtered.map((b) => {
+          {paginated.map((b) => {
             const statusMeta =
               BOOKING_STATUS_META[b.status as BookingStatus] ?? {
                 label: b.status,
@@ -134,7 +153,7 @@ export function AdminBookingsSection({
             return (
               <article
                 key={b.id}
-                className="rounded-3xl border border-[#ADE8F4] bg-white p-5 shadow-[0_8px_24px_rgba(2,62,138,0.05)] space-y-4"
+                className="rounded-3xl bg-white p-5 shadow-[0_10px_28px_rgba(2,62,138,0.06)] space-y-4"
               >
                 <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
                   <div className="space-y-1.5">
@@ -250,6 +269,19 @@ export function AdminBookingsSection({
           })}
         </div>
       )}
+
+      <AdminPaginationBar
+        totalItems={filtered.length}
+        currentPage={safePage}
+        pageSize={pageSize}
+        itemLabel="reservas"
+        scrollTargetRef={listTopRef}
+        onPageChange={setPage}
+        onPageSizeChange={(nextSize) => {
+          setPageSize(nextSize);
+          setPage(1);
+        }}
+      />
     </div>
   );
 }

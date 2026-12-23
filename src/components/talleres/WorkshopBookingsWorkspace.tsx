@@ -178,6 +178,25 @@ function countsTowardCapacity(status: string): boolean {
   );
 }
 
+function getVisiblePageNumbers(
+  current: number,
+  total: number
+): Array<number | "ellipsis"> {
+  if (total <= 5) {
+    return Array.from({ length: total }, (_, i) => i + 1);
+  }
+  const pages: Array<number | "ellipsis"> = [1];
+  const start = Math.max(2, current - 1);
+  const end = Math.min(total - 1, current + 1);
+  if (start > 2) pages.push("ellipsis");
+  for (let p = start; p <= end; p += 1) {
+    pages.push(p);
+  }
+  if (end < total - 1) pages.push("ellipsis");
+  pages.push(total);
+  return pages;
+}
+
 /**
  * Workshop bookings workspace combining Operational Agenda, Clinic-style Calendar
  * (Day / Week / Month), History tab, and the live Work Order drawer.
@@ -202,6 +221,8 @@ export function WorkshopBookingsWorkspace({
   const [agendaFilter, setAgendaFilter] = React.useState<AgendaFilter>("all");
   const [historyFilter, setHistoryFilter] =
     React.useState<HistoryFilter>("all");
+  const [historyPage, setHistoryPage] = React.useState(1);
+  const [historyPageSize, setHistoryPageSize] = React.useState<5 | 10 | 20>(5);
   const [searchTerm, setSearchTerm] = React.useState("");
   const [granularity, setGranularity] =
     React.useState<CalendarGranularity>("week");
@@ -355,6 +376,29 @@ export function WorkshopBookingsWorkspace({
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pastBookings, historyFilter, normalizedQuery]);
+
+  const totalHistoryPages = Math.max(
+    1,
+    Math.ceil(filteredHistoryBookings.length / historyPageSize)
+  );
+  const safeHistoryPage = Math.min(historyPage, totalHistoryPages);
+  const historyStartIdx = (safeHistoryPage - 1) * historyPageSize;
+  const paginatedHistoryBookings = filteredHistoryBookings.slice(
+    historyStartIdx,
+    historyStartIdx + historyPageSize
+  );
+  const visibleHistoryPages = getVisiblePageNumbers(
+    safeHistoryPage,
+    totalHistoryPages
+  );
+
+  function goToHistoryPage(targetPage: number) {
+    const clamped = Math.max(1, Math.min(totalHistoryPages, targetPage));
+    setHistoryPage(clamped);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }
 
   const bookingsByDate = React.useMemo(() => {
     const map = new Map<string, WorkshopBookingRow[]>();
@@ -788,7 +832,10 @@ export function WorkshopBookingsWorkspace({
             <input
               type="search"
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+              onChange={(e) => {
+                setSearchTerm(e.target.value);
+                setHistoryPage(1);
+              }}
               placeholder="Buscar cliente, código o bici..."
               aria-label="Buscar reservas"
               className="h-10 w-full rounded-full bg-white pl-10 pr-4 text-xs font-medium text-[#0B132B] shadow-[0_2px_10px_rgba(2,62,138,0.05)] placeholder:text-[#4A5872]/70 focus:outline-2 focus:outline-[#0077B6]"
@@ -1364,35 +1411,63 @@ export function WorkshopBookingsWorkspace({
       {/* MODE 3: HISTORIAL */}
       {mode === "historial" && (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(
-              [
-                { key: "all" as const, label: `Todas (${pastBookings.length})` },
-                {
-                  key: "completed" as const,
-                  label: `Completadas (${pastBookings.filter((b) => b.status === "completed").length})`,
-                },
-                {
-                  key: "cancelled" as const,
-                  label: `Canceladas / No asistió (${pastBookings.filter((b) => b.status !== "completed").length})`,
-                },
-              ] as const
-            ).map((pill) => (
-              <button
-                key={pill.key}
-                type="button"
-                aria-pressed={historyFilter === pill.key}
-                onClick={() => setHistoryFilter(pill.key)}
-                className={cn(
-                  "rounded-full px-3 py-1 text-[11px] font-bold transition-colors cursor-pointer tabular-nums",
-                  historyFilter === pill.key
-                    ? "bg-[#CAF0F8] text-[#023E8A]"
-                    : "bg-white/80 text-[#4A5872] hover:bg-white hover:text-[#023E8A]"
-                )}
-              >
-                {pill.label}
-              </button>
-            ))}
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { key: "all" as const, label: `Todas (${pastBookings.length})` },
+                  {
+                    key: "completed" as const,
+                    label: `Completadas (${pastBookings.filter((b) => b.status === "completed").length})`,
+                  },
+                  {
+                    key: "cancelled" as const,
+                    label: `Canceladas / No asistió (${pastBookings.filter((b) => b.status !== "completed").length})`,
+                  },
+                ] as const
+              ).map((pill) => (
+                <button
+                  key={pill.key}
+                  type="button"
+                  aria-pressed={historyFilter === pill.key}
+                  onClick={() => {
+                    setHistoryFilter(pill.key);
+                    setHistoryPage(1);
+                  }}
+                  className={cn(
+                    "rounded-full px-3 py-1 text-[11px] font-bold transition-colors cursor-pointer tabular-nums",
+                    historyFilter === pill.key
+                      ? "bg-[#CAF0F8] text-[#023E8A]"
+                      : "bg-white/80 text-[#4A5872] hover:bg-white hover:text-[#023E8A]"
+                  )}
+                >
+                  {pill.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#4A5872]">
+              <span>Por página:</span>
+              {([5, 10, 20] as const).map((size) => (
+                <button
+                  key={size}
+                  type="button"
+                  aria-pressed={historyPageSize === size}
+                  onClick={() => {
+                    setHistoryPageSize(size);
+                    setHistoryPage(1);
+                  }}
+                  className={cn(
+                    "min-w-8 rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer tabular-nums",
+                    historyPageSize === size
+                      ? "bg-[#023E8A] text-white"
+                      : "bg-white text-[#4A5872] hover:bg-[#EAF7FC] hover:text-[#023E8A]"
+                  )}
+                >
+                  {size}
+                </button>
+              ))}
+            </div>
           </div>
 
           {filteredHistoryBookings.length === 0 ? (
@@ -1400,9 +1475,81 @@ export function WorkshopBookingsWorkspace({
               No hay reservas en el historial para este filtro.
             </div>
           ) : (
-            <div className="space-y-2.5">
-              {filteredHistoryBookings.map((b) => renderBookingRow(b, true))}
-            </div>
+            <>
+              <div className="space-y-2.5">
+                {paginatedHistoryBookings.map((b) => renderBookingRow(b, true))}
+              </div>
+
+              <div className="flex flex-col gap-3 rounded-2xl bg-white px-4 py-3 shadow-[0_6px_20px_rgba(2,62,138,0.05)] sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-xs font-semibold text-[#4A5872] tabular-nums">
+                  Mostrando {historyStartIdx + 1}–
+                  {Math.min(
+                    historyStartIdx + historyPageSize,
+                    filteredHistoryBookings.length
+                  )}{" "}
+                  de {filteredHistoryBookings.length}
+                </p>
+
+                {totalHistoryPages > 1 && (
+                  <nav
+                    aria-label="Paginación del historial"
+                    className="flex flex-wrap items-center gap-1.5"
+                  >
+                    <button
+                      type="button"
+                      disabled={safeHistoryPage <= 1}
+                      onClick={() => goToHistoryPage(safeHistoryPage - 1)}
+                      className="inline-flex min-h-8 items-center gap-1 rounded-full bg-[#F7FBFE] px-3 text-xs font-bold text-[#023E8A] transition-colors hover:bg-[#EAF7FC] disabled:opacity-45 disabled:pointer-events-none cursor-pointer"
+                    >
+                      <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                      Anterior
+                    </button>
+
+                    {visibleHistoryPages.map((entry, idx) =>
+                      entry === "ellipsis" ? (
+                        <span
+                          key={`ellipsis-${idx}`}
+                          aria-hidden="true"
+                          className="px-1.5 text-xs font-bold text-[#4A5872]"
+                        >
+                          …
+                        </span>
+                      ) : (
+                        <button
+                          key={entry}
+                          type="button"
+                          aria-current={
+                            safeHistoryPage === entry ? "page" : undefined
+                          }
+                          onClick={() => goToHistoryPage(entry)}
+                          className={cn(
+                            "inline-flex h-8 min-w-8 items-center justify-center rounded-full px-2.5 text-xs font-bold transition-colors cursor-pointer tabular-nums",
+                            safeHistoryPage === entry
+                              ? "bg-[#023E8A] text-white"
+                              : "bg-[#F7FBFE] text-[#4A5872] hover:bg-[#EAF7FC] hover:text-[#023E8A]"
+                          )}
+                        >
+                          {entry}
+                        </button>
+                      )
+                    )}
+
+                    <button
+                      type="button"
+                      disabled={safeHistoryPage >= totalHistoryPages}
+                      onClick={() => goToHistoryPage(safeHistoryPage + 1)}
+                      className="inline-flex min-h-8 items-center gap-1 rounded-full bg-[#F7FBFE] px-3 text-xs font-bold text-[#023E8A] transition-colors hover:bg-[#EAF7FC] disabled:opacity-45 disabled:pointer-events-none cursor-pointer"
+                    >
+                      Siguiente
+                      <ChevronRight
+                        className="h-3.5 w-3.5"
+                        aria-hidden="true"
+                      />
+                    </button>
+                  </nav>
+                )}
+              </div>
+            </>
           )}
         </div>
       )}

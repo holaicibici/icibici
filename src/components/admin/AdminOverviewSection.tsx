@@ -71,6 +71,7 @@ export function AdminOverviewSection({
 
   const suspendedUsersCount = users.filter((u) => u.is_suspended).length;
   const cyclistsCount = users.filter((u) => u.role === "cyclist").length;
+  const workshopOwnersCount = users.filter((u) => u.role === "workshop").length;
   const adminsCount = users.filter((u) => u.role === "admin").length;
   const activeCouponsCount = coupons.filter((c) => c.active).length;
   const hiddenReviewsCount = reviews.filter((r) => r.is_hidden).length;
@@ -78,7 +79,7 @@ export function AdminOverviewSection({
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <div className="rounded-3xl border border-[#ADE8F4] bg-white p-5 shadow-[0_8px_24px_rgba(2,62,138,0.05)]">
+        <div className="rounded-3xl bg-white p-5 shadow-[0_10px_28px_rgba(2,62,138,0.06)]">
           <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wide text-[#0077B6]">
             <span>GMV reservas vigentes</span>
             <TrendingUp className="h-4 w-4" aria-hidden="true" />
@@ -91,7 +92,7 @@ export function AdminOverviewSection({
           </p>
         </div>
 
-        <div className="rounded-3xl border border-[#ADE8F4] bg-white p-5 shadow-[0_8px_24px_rgba(2,62,138,0.05)]">
+        <div className="rounded-3xl bg-white p-5 shadow-[0_10px_28px_rgba(2,62,138,0.06)]">
           <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wide text-[#0077B6]">
             <span>Comisiones plataforma</span>
             <Coins className="h-4 w-4" aria-hidden="true" />
@@ -104,7 +105,7 @@ export function AdminOverviewSection({
           </p>
         </div>
 
-        <div className="rounded-3xl border border-[#ADE8F4] bg-white p-5 shadow-[0_8px_24px_rgba(2,62,138,0.05)]">
+        <div className="rounded-3xl bg-white p-5 shadow-[0_10px_28px_rgba(2,62,138,0.06)]">
           <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wide text-[#0077B6]">
             <span>Talleres en red</span>
             <Store className="h-4 w-4" aria-hidden="true" />
@@ -120,20 +121,40 @@ export function AdminOverviewSection({
           </p>
         </div>
 
-        <div className="rounded-3xl border border-[#ADE8F4] bg-white p-5 shadow-[0_8px_24px_rgba(2,62,138,0.05)]">
+        <div className="rounded-3xl bg-white p-5 shadow-[0_10px_28px_rgba(2,62,138,0.06)]">
           <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wide text-[#0077B6]">
-            <span>Clientes y equipo</span>
+            <span>Ciclistas y equipo</span>
             <Users className="h-4 w-4" aria-hidden="true" />
           </div>
           <p className="mt-2 font-[family-name:var(--font-display)] text-3xl font-extrabold text-[#023E8A] tabular-nums">
-            {users.length}
+            {cyclistsCount}
+            <span className="ml-2 text-base font-semibold text-[#4A5872]">
+              ciclistas
+            </span>
           </p>
           <p className="mt-1 text-xs text-[#4A5872]">
-            {cyclistsCount} ciclistas · {adminsCount} admins · {suspendedUsersCount} suspendidos
+            {workshopOwnersCount} dueños de taller · {adminsCount} admins ·{" "}
+            {suspendedUsersCount} suspendidos
           </p>
+          <div className="mt-2.5 flex flex-wrap gap-3 text-[11px] font-bold text-[#0077B6]">
+            <button
+              type="button"
+              onClick={() => onNavigateTab("ciclistas")}
+              className="hover:underline cursor-pointer"
+            >
+              Ver ciclistas
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigateTab("equipo")}
+              className="hover:underline cursor-pointer"
+            >
+              Ver equipo icibici
+            </button>
+          </div>
         </div>
 
-        <div className="rounded-3xl border border-[#ADE8F4] bg-white p-5 shadow-[0_8px_24px_rgba(2,62,138,0.05)]">
+        <div className="rounded-3xl bg-white p-5 shadow-[0_10px_28px_rgba(2,62,138,0.06)]">
           <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wide text-[#0077B6]">
             <span>Reservas globales</span>
             <CalendarCheck className="h-4 w-4" aria-hidden="true" />
@@ -146,7 +167,7 @@ export function AdminOverviewSection({
           </p>
         </div>
 
-        <div className="rounded-3xl border border-[#ADE8F4] bg-white p-5 shadow-[0_8px_24px_rgba(2,62,138,0.05)]">
+        <div className="rounded-3xl bg-white p-5 shadow-[0_10px_28px_rgba(2,62,138,0.06)]">
           <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wide text-[#0077B6]">
             <span>Cupones y reseñas</span>
             <Tag className="h-4 w-4" aria-hidden="true" />
@@ -164,7 +185,7 @@ export function AdminOverviewSection({
       </div>
 
       {pendingWorkshops.length > 0 && (
-        <div className="flex flex-col justify-between gap-4 rounded-3xl border border-amber-300 bg-amber-50 p-5 sm:flex-row sm:items-center">
+        <div className="flex flex-col justify-between gap-4 rounded-3xl bg-amber-50 p-5 shadow-[0_8px_24px_rgba(180,83,9,0.08)] sm:flex-row sm:items-center">
           <div className="flex items-start gap-3">
             <AlertTriangle
               className="mt-0.5 h-5 w-5 shrink-0 text-amber-700"
@@ -194,7 +215,7 @@ export function AdminOverviewSection({
       )}
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <section className="rounded-3xl border border-[#ADE8F4] bg-white p-6 shadow-[0_8px_24px_rgba(2,62,138,0.05)] space-y-4">
+        <section className="rounded-3xl bg-white p-6 shadow-[0_10px_28px_rgba(2,62,138,0.06)] space-y-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-lg font-bold text-[#023E8A]">
               Últimas reservas
@@ -258,7 +279,7 @@ export function AdminOverviewSection({
           )}
         </section>
 
-        <section className="rounded-3xl border border-[#ADE8F4] bg-white p-6 shadow-[0_8px_24px_rgba(2,62,138,0.05)] space-y-4">
+        <section className="rounded-3xl bg-white p-6 shadow-[0_10px_28px_rgba(2,62,138,0.06)] space-y-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-lg font-bold text-[#023E8A]">
               Actividad administrativa reciente

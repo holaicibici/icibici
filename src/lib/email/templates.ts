@@ -728,3 +728,50 @@ export function buildBikeTransferRejectedEmail(
     text: `Hola ${firstName}, ${input.recipientName} rechazó la transferencia de ${bikeLabel}. Tu bicicleta continúa en tu cuenta: ${input.accountUrl}`,
   };
 }
+
+export interface AdminNewWorkshopApplicationEmailInput {
+  workshopName: string;
+  communeLabel: string;
+  address: string;
+  phone: string;
+  ownerName: string;
+  ownerEmail: string;
+  servicesCount: number;
+  adminUrl: string;
+}
+
+export function buildAdminNewWorkshopApplicationEmail(
+  input: AdminNewWorkshopApplicationEmailInput
+): EmailMessageContent {
+  const servicesText =
+    input.servicesCount === 1
+      ? "1 servicio declarado"
+      : `${input.servicesCount} servicios declarados`;
+
+  const bodyHtml = `
+    <p style="margin:0 0 14px;">Se registró una nueva postulación de taller en icibici y está esperando tu revisión para publicarse en el buscador.</p>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#F7FBFE;border:1px solid #ADE8F4;border-radius:16px;padding:18px 20px;font-size:14px;">
+      <tr><td style="padding:6px 0;color:#4A5872;">Taller</td><td align="right" style="padding:6px 0;font-weight:800;color:#023E8A;">${escapeHtml(input.workshopName)}</td></tr>
+      <tr><td style="padding:6px 0;color:#4A5872;">Comuna</td><td align="right" style="padding:6px 0;font-weight:700;color:#0B132B;">${escapeHtml(input.communeLabel)}</td></tr>
+      <tr><td style="padding:6px 0;color:#4A5872;">Dirección</td><td align="right" style="padding:6px 0;font-weight:600;color:#0B132B;">${escapeHtml(input.address)}</td></tr>
+      <tr><td style="padding:6px 0;color:#4A5872;">Teléfono / WhatsApp</td><td align="right" style="padding:6px 0;font-weight:600;color:#0B132B;">${escapeHtml(input.phone)}</td></tr>
+      <tr><td style="padding:6px 0;color:#4A5872;">Responsable</td><td align="right" style="padding:6px 0;font-weight:600;color:#0B132B;">${escapeHtml(input.ownerName)}</td></tr>
+      <tr><td style="padding:6px 0;color:#4A5872;">Correo</td><td align="right" style="padding:6px 0;font-weight:600;color:#0077B6;">${escapeHtml(input.ownerEmail)}</td></tr>
+      <tr><td style="padding:6px 0;color:#4A5872;">Catálogo inicial</td><td align="right" style="padding:6px 0;font-weight:700;color:#023E8A;">${escapeHtml(servicesText)}</td></tr>
+    </table>
+    <p style="margin:18px 0 0;font-size:13px;color:#4A5872;">Desde el panel Superadmin puedes revisar la compatibilidad, tarifas y datos del taller antes de aprobar, rechazar o dejar observaciones.</p>
+  `;
+
+  return {
+    subject: `Nueva postulación de taller: ${input.workshopName} (${input.communeLabel})`,
+    html: renderEmailShell({
+      preheader: `${input.workshopName} en ${input.communeLabel} envió su postulación a icibici.`,
+      badgeText: "Postulación pendiente",
+      title: `Nuevo taller por revisar: ${input.workshopName}`,
+      bodyHtml,
+      ctaLabel: "Revisar postulación en Superadmin",
+      ctaUrl: input.adminUrl,
+    }),
+    text: `Nueva postulación de taller en icibici.\nTaller: ${input.workshopName}\nComuna: ${input.communeLabel}\nDirección: ${input.address}\nTeléfono: ${input.phone}\nResponsable: ${input.ownerName} (${input.ownerEmail})\nCatálogo: ${servicesText}\nRevisar en Superadmin: ${input.adminUrl}`,
+  };
+}
