@@ -55,6 +55,9 @@ interface WorkshopServiceDetail {
   price_clp: number;
   estimated_delivery: string;
   includes_description: string;
+  is_custom?: boolean;
+  custom_label?: string | null;
+  custom_category?: string | null;
 }
 
 interface WorkshopReviewDetail {
@@ -724,6 +727,13 @@ export function WorkshopDetailDrawer({
               ) : (
                 sortedServices.map((svc) => {
                   const meta = SERVICES.find((s) => s.slug === svc.service_slug);
+                  const serviceLabel =
+                    svc.is_custom && svc.custom_label
+                      ? svc.custom_label
+                      : (meta?.label ?? svc.service_slug);
+                  const serviceCategory = svc.is_custom
+                    ? svc.custom_category || "Otros"
+                    : (meta?.category ?? null);
                   const isCurrent = svc.service_slug === selectedServiceSlug;
                   return (
                     <div
@@ -739,18 +749,23 @@ export function WorkshopDetailDrawer({
                         <div className="min-w-0 space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <h3 className="text-sm font-bold text-[#023E8A] sm:text-base">
-                              {meta?.label ?? svc.service_slug}
+                              {serviceLabel}
                             </h3>
+                            {svc.is_custom && (
+                              <span className="rounded-full bg-[#CAF0F8] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#023E8A]">
+                                Propio del taller
+                              </span>
+                            )}
                             {isCurrent && (
                               <span className="rounded-full bg-[#023E8A] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
                                 Servicio buscado
                               </span>
                             )}
                           </div>
-                          {meta?.category && (
+                          {serviceCategory && (
                             <p className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0077B6]">
                               <Wrench className="h-3 w-3" aria-hidden="true" />
-                              {meta.category} · Entrega: {svc.estimated_delivery}
+                              {serviceCategory} · Entrega: {svc.estimated_delivery}
                             </p>
                           )}
                         </div>

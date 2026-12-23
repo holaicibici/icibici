@@ -96,6 +96,7 @@ export interface ComponentStatusRecord {
   last_serviced_km?: number | null;
   last_serviced_at?: string | null;
   action_performed?: string | null;
+  recommended_timeframe?: string | null;
 }
 
 export interface ProfileBookingRecord {

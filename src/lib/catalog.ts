@@ -183,6 +183,25 @@ export const SERVICE_GROUPS: ServiceGroup[] = [
   },
 ];
 
+export const CUSTOM_SERVICE_CATEGORIES = [
+  "Mantención",
+  "Frenos",
+  "Transmisión",
+  "Ruedas y neumáticos",
+  "Suspensión",
+  "Otros",
+] as const;
+
+export type CustomServiceCategory = (typeof CUSTOM_SERVICE_CATEGORIES)[number];
+
+export const SERVICE_DELIVERY_OPTIONS = [
+  "En el día",
+  "24 horas",
+  "48 horas",
+  "3 a 5 días",
+  "Según diagnóstico",
+] as const;
+
 export const EVALUATION_DIMENSIONS: EvaluationDimension[] = [
   {
     key: "punctuality",

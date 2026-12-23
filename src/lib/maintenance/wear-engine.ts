@@ -22,6 +22,45 @@ export type WearLevel = "ok" | "warning" | "danger";
 export type DrivingFactor = "km" | "time" | "workshop" | "none";
 export type ComponentStatusSource = "workshop" | "cyclist";
 export type MaintenanceActionPerformed = "inspeccion" | "servicio" | "cambio";
+export type RecommendedTimeframe =
+  | "proxima_mantencion"
+  | "500_km"
+  | "1000_km"
+  | "1_3_meses";
+
+export const RECOMMENDED_TIMEFRAME_OPTIONS: ReadonlyArray<{
+  key: RecommendedTimeframe;
+  shortLabel: string;
+  cyclistText: string;
+}> = [
+  {
+    key: "proxima_mantencion",
+    shortLabel: "Próxima visita",
+    cyclistText: "Taller sugiere revisar en tu próxima mantención",
+  },
+  {
+    key: "500_km",
+    shortLabel: "~500 km",
+    cyclistText: "Taller sugiere revisar en ~500 km",
+  },
+  {
+    key: "1000_km",
+    shortLabel: "~1.000 km",
+    cyclistText: "Taller sugiere revisar en ~1.000 km",
+  },
+  {
+    key: "1_3_meses",
+    shortLabel: "1–3 meses",
+    cyclistText: "Taller sugiere revisar en 1–3 meses",
+  },
+];
+
+export function formatRecommendedTimeframeShort(
+  raw?: string | null
+): string | null {
+  const match = RECOMMENDED_TIMEFRAME_OPTIONS.find((o) => o.key === raw);
+  return match?.shortLabel ?? null;
+}
 
 export interface BikeMaintenanceInput {
   id: number;
@@ -52,6 +91,7 @@ export interface ComponentStatusInput {
   last_serviced_km?: number | null;
   last_serviced_at?: string | null;
   action_performed?: string | null;
+  recommended_timeframe?: string | null;
 }
 
 export interface ResolvedRuleMetrics {
@@ -102,6 +142,7 @@ export interface EvaluatedComponent {
     last_serviced_km: number | null;
     last_serviced_at: string | null;
     action_performed: MaintenanceActionPerformed | null;
+    recommended_timeframe: RecommendedTimeframe | null;
     isLegacyMatch: boolean;
   } | null;
   provenanceLabel: string;
@@ -574,10 +615,15 @@ export function evaluateBikeMaintenance(
 
     let remainingText = buildRemainingText(primaryRule, elapsedKm, elapsedMonths);
     if (overriddenByWorkshop) {
-      remainingText =
-        level === "danger"
-          ? "Taller indicó cambio o atención urgente"
-          : "Taller recomendó revisar pronto";
+      if (level === "danger") {
+        remainingText = "Taller indicó cambio urgente";
+      } else {
+        const tf = RECOMMENDED_TIMEFRAME_OPTIONS.find(
+          (o) => o.key === matched?.recommended_timeframe
+        );
+        remainingText =
+          tf?.cyclistText ?? "Taller sugiere revisar en tu próxima mantención";
+      }
     } else if (secondaryDue && rawPct < 70) {
       const dueSub =
         serviceRule && serviceRule !== primaryRule && serviceRule.ratio >= 0.9
@@ -636,6 +682,13 @@ export function evaluateBikeMaintenance(
               matched.action_performed === "servicio" ||
               matched.action_performed === "inspeccion"
                 ? matched.action_performed
+                : null,
+            recommended_timeframe:
+              matched.recommended_timeframe === "proxima_mantencion" ||
+              matched.recommended_timeframe === "500_km" ||
+              matched.recommended_timeframe === "1000_km" ||
+              matched.recommended_timeframe === "1_3_meses"
+                ? matched.recommended_timeframe
                 : null,
             isLegacyMatch: Boolean(match?.isLegacyMatch),
           }

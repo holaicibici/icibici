@@ -42,7 +42,9 @@ export async function GET(
   const [{ data: serviceRows }, { data: reviewRows }] = await Promise.all([
     supabase
       .from("workshop_services")
-      .select("service_slug, price_clp, estimated_delivery, includes_description")
+      .select(
+        "service_slug, price_clp, estimated_delivery, includes_description, is_custom, custom_label, custom_category"
+      )
       .eq("workshop_id", workshop.id)
       .eq("active", true),
     supabase

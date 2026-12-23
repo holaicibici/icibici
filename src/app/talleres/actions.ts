@@ -1,6 +1,11 @@
 "use server";
 
+import { randomBytes } from "crypto";
 import { revalidatePath } from "next/cache";
+import {
+  CUSTOM_SERVICE_CATEGORIES,
+  SERVICES,
+} from "@/lib/catalog";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
@@ -15,6 +20,7 @@ import {
   isValidTimeHHMM,
   type WeeklyOpeningHours,
 } from "@/lib/opening-hours";
+import type { RecommendedTimeframe } from "@/lib/maintenance/wear-engine";
 
 export async function workshopBookingStatusAction(input: {
   bookingId: number;
@@ -77,20 +83,50 @@ export async function workshopBookingStatusAction(input: {
   };
 }
 
+export interface ChecklistItemInput {
+  component_key: string;
+  component_label: string;
+  status: "bien" | "revisar_pronto" | "cambiar_ahora";
+  action_performed?: "inspeccion" | "servicio" | "cambio";
+  recommended_timeframe?: RecommendedTimeframe | null;
+  note?: string;
+}
+
+export async function saveBookingChecklistDraftAction(input: {
+  bookingId: number;
+  items: ChecklistItemInput[];
+  mechanicNotes?: string;
+}): Promise<{ error?: string; success?: string; savedCount?: number }> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("save_booking_checklist_draft", {
+    p_booking_id: input.bookingId,
+    p_items: input.items as unknown as Json,
+    p_mechanic_notes: input.mechanicNotes || undefined,
+  });
+
+  if (error) {
+    return {
+      error: error.message || "No pudimos guardar el avance del checklist.",
+    };
+  }
+
+  revalidatePath("/talleres");
+  const savedCount = typeof data === "number" ? data : input.items.length;
+  return {
+    success: `Avance guardado (${savedCount} ${savedCount === 1 ? "pieza" : "piezas"}).`,
+    savedCount,
+  };
+}
+
 export async function closeBookingChecklistAction(input: {
   bookingId: number;
-  items: {
-    component_key: string;
-    component_label: string;
-    status: "bien" | "revisar_pronto" | "cambiar_ahora";
-    note?: string;
-  }[];
+  items: ChecklistItemInput[];
   mechanicNotes?: string;
 }): Promise<{ error?: string; success?: string; qrCode?: string }> {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("close_booking_with_checklist", {
     p_booking_id: input.bookingId,
-    p_items: input.items,
+    p_items: input.items as unknown as Json,
     p_mechanic_notes: input.mechanicNotes || undefined,
   });
 
@@ -407,16 +443,208 @@ export async function toggleBlockedDateAction(input: {
   return { success: "Fecha bloqueada correctamente." };
 }
 
+function slugifyServiceName(value: string): string {
+  const normalized = value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 42);
+  return normalized || "servicio";
+}
+
 export async function saveWorkshopServiceAction(input: {
   workshopId: number;
-  serviceSlug: string;
+  serviceSlug?: string;
   priceClp: number;
   estimatedDelivery: string;
   includesDescription: string;
   active: boolean;
+  isCustom?: boolean;
+  customLabel?: string;
+  customCategory?: string;
+}): Promise<{ error?: string; success?: string; serviceSlug?: string }> {
+  if (!Number.isFinite(input.priceClp) || input.priceClp < 1000) {
+    return { error: "Ingresa un precio válido (mínimo $1.000 CLP)." };
+  }
+
+  const trimmedIncludes = (input.includesDescription ?? "").trim();
+  if (trimmedIncludes.length > 200) {
+    return { error: "La descripción no puede superar los 200 caracteres." };
+  }
+
+  const delivery = (input.estimatedDelivery ?? "").trim() || "24 horas";
+  const roundedPrice = Math.round(input.priceClp);
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Tu sesión expiró." };
+
+  const { data: ws } = await supabase
+    .from("workshops")
+    .select("id")
+    .eq("id", input.workshopId)
+    .eq("owner_id", user.id)
+    .maybeSingle();
+
+  if (!ws) return { error: "No tienes permisos sobre este taller." };
+
+  if (input.isCustom) {
+    const label = (input.customLabel ?? "").trim();
+    if (label.length < 2 || label.length > 80) {
+      return {
+        error: "El nombre del servicio debe tener entre 2 y 80 caracteres.",
+      };
+    }
+    const category = (input.customCategory ?? "").trim();
+    if (
+      !CUSTOM_SERVICE_CATEGORIES.includes(
+        category as (typeof CUSTOM_SERVICE_CATEGORIES)[number]
+      )
+    ) {
+      return { error: "Selecciona una categoría válida." };
+    }
+
+    const existingSlug = (input.serviceSlug ?? "").trim();
+    if (existingSlug && existingSlug.startsWith("custom-")) {
+      const { error } = await supabase
+        .from("workshop_services")
+        .update({
+          custom_label: label,
+          custom_category: category,
+          price_clp: roundedPrice,
+          estimated_delivery: delivery,
+          includes_description: trimmedIncludes,
+          active: input.active,
+        })
+        .eq("workshop_id", input.workshopId)
+        .eq("service_slug", existingSlug)
+        .eq("is_custom", true);
+
+      if (error) {
+        return { error: "No pudimos actualizar ese servicio propio." };
+      }
+
+      revalidatePath("/talleres");
+      revalidatePath("/buscar");
+      return {
+        success: "Servicio propio actualizado correctamente.",
+        serviceSlug: existingSlug,
+      };
+    }
+
+    const suffix = randomBytes(2).toString("hex");
+    const newSlug = `custom-${slugifyServiceName(label)}-${suffix}`;
+
+    const { error } = await supabase.from("workshop_services").insert({
+      workshop_id: input.workshopId,
+      service_slug: newSlug,
+      is_custom: true,
+      custom_label: label,
+      custom_category: category,
+      price_clp: roundedPrice,
+      estimated_delivery: delivery,
+      includes_description: trimmedIncludes,
+      active: input.active,
+    });
+
+    if (error) {
+      return { error: "No pudimos crear el servicio propio." };
+    }
+
+    revalidatePath("/talleres");
+    revalidatePath("/buscar");
+    return {
+      success: "Servicio propio agregado a tu ficha.",
+      serviceSlug: newSlug,
+    };
+  }
+
+  const slug = (input.serviceSlug ?? "").trim();
+  if (!SERVICES.some((s) => s.slug === slug)) {
+    return { error: "Servicio estándar no válido." };
+  }
+
+  const { error } = await supabase.from("workshop_services").upsert(
+    {
+      workshop_id: input.workshopId,
+      service_slug: slug,
+      is_custom: false,
+      custom_label: null,
+      custom_category: null,
+      price_clp: roundedPrice,
+      estimated_delivery: delivery,
+      includes_description: trimmedIncludes,
+      active: input.active,
+    },
+    { onConflict: "workshop_id,service_slug" }
+  );
+
+  if (error) {
+    return { error: "No pudimos actualizar ese servicio." };
+  }
+
+  revalidatePath("/talleres");
+  revalidatePath("/buscar");
+  return {
+    success: "Servicio actualizado correctamente.",
+    serviceSlug: slug,
+  };
+}
+
+export async function toggleWorkshopServiceActiveAction(input: {
+  workshopId: number;
+  serviceSlug: string;
+  active: boolean;
 }): Promise<{ error?: string; success?: string }> {
-  if (!Number.isFinite(input.priceClp) || input.priceClp <= 0) {
-    return { error: "Ingresa un precio válido mayor a cero." };
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Tu sesión expiró." };
+
+  const { data: ws } = await supabase
+    .from("workshops")
+    .select("id")
+    .eq("id", input.workshopId)
+    .eq("owner_id", user.id)
+    .maybeSingle();
+
+  if (!ws) return { error: "No tienes permisos sobre este taller." };
+
+  const { data: updated, error } = await supabase
+    .from("workshop_services")
+    .update({ active: input.active })
+    .eq("workshop_id", input.workshopId)
+    .eq("service_slug", input.serviceSlug)
+    .select("service_slug")
+    .maybeSingle();
+
+  if (error) {
+    return { error: "No pudimos actualizar el estado del servicio." };
+  }
+  if (!updated) {
+    return {
+      error: "Configura primero el precio de este servicio antes de activarlo.",
+    };
+  }
+
+  revalidatePath("/talleres");
+  revalidatePath("/buscar");
+  return {
+    success: input.active ? "Servicio activado." : "Servicio desactivado.",
+  };
+}
+
+export async function deleteCustomWorkshopServiceAction(input: {
+  workshopId: number;
+  serviceSlug: string;
+}): Promise<{ error?: string; success?: string }> {
+  if (!input.serviceSlug.startsWith("custom-")) {
+    return { error: "Solo se pueden eliminar servicios propios del taller." };
   }
 
   const supabase = await createClient();
@@ -434,25 +662,20 @@ export async function saveWorkshopServiceAction(input: {
 
   if (!ws) return { error: "No tienes permisos sobre este taller." };
 
-  const { error } = await supabase.from("workshop_services").upsert(
-    {
-      workshop_id: input.workshopId,
-      service_slug: input.serviceSlug,
-      price_clp: Math.round(input.priceClp),
-      estimated_delivery: input.estimatedDelivery || "24 horas",
-      includes_description: input.includesDescription.trim(),
-      active: input.active,
-    },
-    { onConflict: "workshop_id,service_slug" }
-  );
+  const { error } = await supabase
+    .from("workshop_services")
+    .delete()
+    .eq("workshop_id", input.workshopId)
+    .eq("service_slug", input.serviceSlug)
+    .eq("is_custom", true);
 
   if (error) {
-    return { error: "No pudimos actualizar ese servicio." };
+    return { error: "No pudimos eliminar ese servicio propio." };
   }
 
   revalidatePath("/talleres");
   revalidatePath("/buscar");
-  return { success: "Servicio actualizado correctamente." };
+  return { success: "Servicio propio eliminado." };
 }
 
 export async function disconnectWorkshopMpAction(

@@ -45,14 +45,14 @@ isOneToOne: false
                   ]
                 },"bike_component_statuses": {
                   Row: {
-                    "action_performed": string | null,"bike_id": number,"checked_at": string,"component_key": string,"component_label": string,"id": number,"last_serviced_at": string | null,"last_serviced_km": number | null,"note": string | null,"source": string,"status": string,"user_id": string,"workshop_name": string | null
+                    "action_performed": string | null,"bike_id": number,"checked_at": string,"component_key": string,"component_label": string,"id": number,"last_serviced_at": string | null,"last_serviced_km": number | null,"note": string | null,"recommended_timeframe": string | null,"source": string,"status": string,"user_id": string,"workshop_name": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "action_performed"?: string | null,"bike_id": number,"checked_at"?: string,"component_key": string,"component_label": string,"id"?: never,"last_serviced_at"?: string | null,"last_serviced_km"?: number | null,"note"?: string | null,"source"?: string,"status": string,"user_id": string,"workshop_name"?: string | null
+                    "action_performed"?: string | null,"bike_id": number,"checked_at"?: string,"component_key": string,"component_label": string,"id"?: never,"last_serviced_at"?: string | null,"last_serviced_km"?: number | null,"note"?: string | null,"recommended_timeframe"?: string | null,"source"?: string,"status": string,"user_id": string,"workshop_name"?: string | null
                   }
                   Update: {
-                    "action_performed"?: string | null,"bike_id"?: number,"checked_at"?: string,"component_key"?: string,"component_label"?: string,"id"?: never,"last_serviced_at"?: string | null,"last_serviced_km"?: number | null,"note"?: string | null,"source"?: string,"status"?: string,"user_id"?: string,"workshop_name"?: string | null
+                    "action_performed"?: string | null,"bike_id"?: number,"checked_at"?: string,"component_key"?: string,"component_label"?: string,"id"?: never,"last_serviced_at"?: string | null,"last_serviced_km"?: number | null,"note"?: string | null,"recommended_timeframe"?: string | null,"source"?: string,"status"?: string,"user_id"?: string,"workshop_name"?: string | null
                   }
                   Relationships: [
                     {
@@ -143,14 +143,14 @@ isOneToOne: false
                   ]
                 },"booking_component_reports": {
                   Row: {
-                    "booking_id": number,"component_key": string,"component_label": string,"created_at": string,"id": number,"note": string | null,"status": string
+                    "action_performed": string | null,"booking_id": number,"component_key": string,"component_label": string,"created_at": string,"id": number,"note": string | null,"recommended_timeframe": string | null,"status": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "booking_id": number,"component_key": string,"component_label": string,"created_at"?: string,"id"?: never,"note"?: string | null,"status": string
+                    "action_performed"?: string | null,"booking_id": number,"component_key": string,"component_label": string,"created_at"?: string,"id"?: never,"note"?: string | null,"recommended_timeframe"?: string | null,"status": string
                   }
                   Update: {
-                    "booking_id"?: number,"component_key"?: string,"component_label"?: string,"created_at"?: string,"id"?: never,"note"?: string | null,"status"?: string
+                    "action_performed"?: string | null,"booking_id"?: number,"component_key"?: string,"component_label"?: string,"created_at"?: string,"id"?: never,"note"?: string | null,"recommended_timeframe"?: string | null,"status"?: string
                   }
                   Relationships: [
                     {
@@ -184,12 +184,6 @@ isOneToOne: false
       columns: ["bike_type_slug"]
 isOneToOne: false
       referencedRelation: "bike_types"
-      referencedColumns: ["slug"]
-    },{
-      foreignKeyName: "bookings_service_slug_fkey"
-      columns: ["service_slug"]
-isOneToOne: false
-      referencedRelation: "service_catalog"
       referencedColumns: ["slug"]
     },{
       foreignKeyName: "bookings_user_id_fkey"
@@ -413,23 +407,17 @@ isOneToOne: false
                   ]
                 },"workshop_services": {
                   Row: {
-                    "active": boolean,"created_at": string,"estimated_delivery": string,"id": number,"includes_description": string,"price_clp": number,"service_slug": string,"updated_at": string,"workshop_id": number
+                    "active": boolean,"created_at": string,"custom_category": string | null,"custom_label": string | null,"estimated_delivery": string,"id": number,"includes_description": string,"is_custom": boolean,"price_clp": number,"service_slug": string,"updated_at": string,"workshop_id": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"created_at"?: string,"estimated_delivery": string,"id"?: never,"includes_description"?: string,"price_clp": number,"service_slug": string,"updated_at"?: string,"workshop_id": number
+                    "active"?: boolean,"created_at"?: string,"custom_category"?: string | null,"custom_label"?: string | null,"estimated_delivery": string,"id"?: never,"includes_description"?: string,"is_custom"?: boolean,"price_clp": number,"service_slug": string,"updated_at"?: string,"workshop_id": number
                   }
                   Update: {
-                    "active"?: boolean,"created_at"?: string,"estimated_delivery"?: string,"id"?: never,"includes_description"?: string,"price_clp"?: number,"service_slug"?: string,"updated_at"?: string,"workshop_id"?: number
+                    "active"?: boolean,"created_at"?: string,"custom_category"?: string | null,"custom_label"?: string | null,"estimated_delivery"?: string,"id"?: never,"includes_description"?: string,"is_custom"?: boolean,"price_clp"?: number,"service_slug"?: string,"updated_at"?: string,"workshop_id"?: number
                   }
                   Relationships: [
                     {
-      foreignKeyName: "workshop_services_service_slug_fkey"
-      columns: ["service_slug"]
-isOneToOne: false
-      referencedRelation: "service_catalog"
-      referencedColumns: ["slug"]
-    },{
       foreignKeyName: "workshop_services_workshop_id_fkey"
       columns: ["workshop_id"]
 isOneToOne: false
@@ -568,6 +556,9 @@ isOneToOne: false
               "is_available": boolean,"remaining_capacity": number,"slot_date": string,"slot_time": string
             }[]
                            },
+"get_workshop_bookings_bike_context":
+{ Args: { "p_workshop_id": number }; Returns: Json
+                           },
 "initiate_bike_transfer":
 { Args: { "p_bike_id": number,"p_message"?: string,"p_recipient_email": string }; Returns: {
               "bike_brand": string,"bike_model": string,"bike_nickname": string,"bike_type_slug": string,"completed_services_count": number,"expires_at": string,"recipient_email": string,"recipient_name": string,"sender_name": string,"transfer_id": number
@@ -587,6 +578,9 @@ isOneToOne: false
 { Args: { "p_accept": boolean,"p_transfer_id": number }; Returns: {
               "bike_brand": string,"bike_id": number,"bike_model": string,"bike_nickname": string,"from_user_id": string,"old_photo_path": string,"outcome": string,"recipient_name": string,"sender_email": string,"sender_name": string,"to_user_id": string
             }[]
+                           },
+"save_booking_checklist_draft":
+{ Args: { "p_booking_id": number,"p_items": Json,"p_mechanic_notes"?: string }; Returns: number
                            },
 "service_disconnect_workshop_mp":
 { Args: { "p_workshop_id": number }; Returns: undefined

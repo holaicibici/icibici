@@ -58,7 +58,10 @@ async function ReservarContent({ params, searchParams }: ReservarPageProps) {
         price_clp,
         estimated_delivery,
         includes_description,
-        active
+        active,
+        is_custom,
+        custom_label,
+        custom_category
       )
     `
     )
@@ -84,6 +87,10 @@ async function ReservarContent({ params, searchParams }: ReservarPageProps) {
   const serviceCatalogMeta = SERVICES.find(
     (s) => s.slug === matchedService.service_slug
   );
+  const matchedServiceLabel =
+    matchedService.is_custom && matchedService.custom_label
+      ? matchedService.custom_label
+      : (serviceCatalogMeta?.label ?? matchedService.service_slug);
 
   const [{ data: slotRows }, { data: authData }] = await Promise.all([
     supabase.rpc("get_workshop_available_slots", {
@@ -165,7 +172,7 @@ async function ReservarContent({ params, searchParams }: ReservarPageProps) {
         const { data: statusRows } = await supabase
           .from("bike_component_statuses")
           .select(
-            "id, bike_id, component_key, component_label, status, note, workshop_name, checked_at, source, last_serviced_km, last_serviced_at, action_performed"
+            "id, bike_id, component_key, component_label, status, note, workshop_name, checked_at, source, last_serviced_km, last_serviced_at, action_performed, recommended_timeframe"
           )
           .eq("bike_id", targetBike.id)
           .eq("user_id", user.id);
@@ -252,7 +259,7 @@ async function ReservarContent({ params, searchParams }: ReservarPageProps) {
           Reserva tu hora en {workshopRow.name}
         </h1>
         <p className="text-sm text-[#4A5872] sm:text-base">
-          {serviceCatalogMeta?.label ?? matchedService.service_slug} · Confirmación inmediata según cupos disponibles.
+          {matchedServiceLabel} · Confirmación inmediata según cupos disponibles.
         </p>
       </div>
 
@@ -272,7 +279,7 @@ async function ReservarContent({ params, searchParams }: ReservarPageProps) {
       }}
       service={{
         slug: matchedService.service_slug,
-        label: serviceCatalogMeta?.label ?? matchedService.service_slug,
+        label: matchedServiceLabel,
         priceClp: matchedService.price_clp,
         estimatedDelivery: matchedService.estimated_delivery,
         includesDescription: matchedService.includes_description,

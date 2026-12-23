@@ -101,7 +101,7 @@ async function MiCuentaContent({ searchParams }: MiCuentaPageProps) {
     supabase
       .from("bike_component_statuses")
       .select(
-        "id, bike_id, component_key, component_label, status, note, workshop_name, checked_at, source, last_serviced_km, last_serviced_at, action_performed"
+        "id, bike_id, component_key, component_label, status, note, workshop_name, checked_at, source, last_serviced_km, last_serviced_at, action_performed, recommended_timeframe"
       )
       .eq("user_id", user.id),
     supabase
