@@ -1,19 +1,22 @@
 "use client";
 
 import * as React from "react";
-import { Plus, Power, Tag } from "lucide-react";
+import { Plus, Power, Search, Tag } from "lucide-react";
 import { formatClp } from "@/lib/catalog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import {
   adminCreateCouponAction,
   adminToggleCouponAction,
 } from "@/app/admin/actions";
+import { AdminPaginationBar } from "@/components/admin/AdminPaginationBar";
 import type {
   AdminActionFeedback,
   AdminCouponItem,
   AdminWorkshopItem,
 } from "@/components/admin/types";
+import { cn } from "@/lib/utils";
 
 interface AdminCouponsSectionProps {
   coupons: AdminCouponItem[];
@@ -28,6 +31,8 @@ export function AdminCouponsSection({
   onFeedback,
   onRefresh,
 }: AdminCouponsSectionProps) {
+  const listTopRef = React.useRef<HTMLDivElement>(null);
+
   const [code, setCode] = React.useState("");
   const [description, setDescription] = React.useState("");
   const [discountType, setDiscountType] = React.useState<
@@ -38,11 +43,49 @@ export function AdminCouponsSection({
   const [maxUses, setMaxUses] = React.useState("");
   const [workshopId, setWorkshopId] = React.useState("");
   const [expiresAt, setExpiresAt] = React.useState("");
+  const [requiresAuth, setRequiresAuth] = React.useState(false);
+  const [firstBookingOnly, setFirstBookingOnly] = React.useState(false);
+
+  const [search, setSearch] = React.useState("");
+  const [statusFilter, setStatusFilter] = React.useState<
+    "all" | "active" | "inactive" | "expired"
+  >("all");
+  const [page, setPage] = React.useState(1);
+  const [pageSize, setPageSize] = React.useState(10);
   const [isPending, startTransition] = React.useTransition();
 
   const workshopMap = React.useMemo(
     () => new Map(workshops.map((w) => [w.id, w.name])),
     [workshops]
+  );
+
+  const filteredCoupons = React.useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const nowMs = new Date().getTime();
+    return coupons.filter((c) => {
+      const isExpired =
+        c.expires_at !== null && new Date(c.expires_at).getTime() <= nowMs;
+      if (statusFilter === "active" && (!c.active || isExpired)) return false;
+      if (statusFilter === "inactive" && c.active) return false;
+      if (statusFilter === "expired" && !isExpired) return false;
+      if (!q) return true;
+      const wsName = c.workshop_id
+        ? (workshopMap.get(c.workshop_id) ?? "").toLowerCase()
+        : "global";
+      return (
+        c.code.toLowerCase().includes(q) ||
+        (c.description ?? "").toLowerCase().includes(q) ||
+        wsName.includes(q)
+      );
+    });
+  }, [coupons, search, statusFilter, workshopMap]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredCoupons.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const paginatedCoupons = React.useMemo(
+    () =>
+      filteredCoupons.slice((safePage - 1) * pageSize, safePage * pageSize),
+    [filteredCoupons, safePage, pageSize]
   );
 
   function handleCreate(e: React.FormEvent) {
@@ -70,6 +113,8 @@ export function AdminCouponsSection({
         maxUses: maxUsesVal && !Number.isNaN(maxUsesVal) ? maxUsesVal : null,
         workshopId: wsIdVal && !Number.isNaN(wsIdVal) ? wsIdVal : null,
         expiresAt: expiresAt || null,
+        requiresAuth: requiresAuth || firstBookingOnly,
+        firstBookingOnly,
       });
       onFeedback(res);
       if (res.success) {
@@ -77,6 +122,8 @@ export function AdminCouponsSection({
         setDescription("");
         setMaxUses("");
         setExpiresAt("");
+        setRequiresAuth(false);
+        setFirstBookingOnly(false);
         onRefresh();
       }
     });
@@ -93,7 +140,7 @@ export function AdminCouponsSection({
 
   return (
     <div className="space-y-6">
-      <section className="rounded-3xl border border-[#ADE8F4] bg-white p-6 shadow-[0_8px_24px_rgba(2,62,138,0.05)] space-y-5">
+      <section className="rounded-3xl bg-white p-6 shadow-[0_10px_28px_rgba(2,62,138,0.06)] space-y-5">
         <div>
           <h2 className="text-lg font-bold text-[#023E8A]">
             Crear cupón promocional
@@ -103,7 +150,10 @@ export function AdminCouponsSection({
           </p>
         </div>
 
-        <form onSubmit={handleCreate} className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <form
+          onSubmit={handleCreate}
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+        >
           <div className="space-y-1.5">
             <label
               htmlFor="coupon-code"
@@ -122,7 +172,7 @@ export function AdminCouponsSection({
                 setCode(e.target.value.toUpperCase().replace(/\s+/g, ""))
               }
               placeholder="Ej: PEDAL20"
-              className="h-10 w-full rounded-xl border border-[#ADE8F4] bg-[#F7FBFE] px-3 text-sm font-bold uppercase text-[#023E8A]"
+              className="h-10 w-full rounded-xl bg-[#F7FBFE] px-3 text-sm font-bold uppercase text-[#023E8A] focus-visible:outline-2 focus-visible:outline-[#0077B6]"
             />
           </div>
 
@@ -139,7 +189,7 @@ export function AdminCouponsSection({
               onChange={(e) =>
                 setDiscountType(e.target.value as "percentage" | "fixed_clp")
               }
-              className="h-10 w-full rounded-xl border border-[#ADE8F4] bg-[#F7FBFE] px-3 text-sm text-[#0B132B]"
+              className="h-10 w-full rounded-xl bg-[#F7FBFE] px-3 text-sm text-[#0B132B] focus-visible:outline-2 focus-visible:outline-[#0077B6]"
             >
               <option value="percentage">Porcentaje (%)</option>
               <option value="fixed_clp">Monto fijo (CLP)</option>
@@ -161,7 +211,7 @@ export function AdminCouponsSection({
               max={discountType === "percentage" ? 100 : 500000}
               value={discountValue}
               onChange={(e) => setDiscountValue(e.target.value)}
-              className="h-10 w-full rounded-xl border border-[#ADE8F4] bg-[#F7FBFE] px-3 text-sm font-semibold tabular-nums text-[#0B132B]"
+              className="h-10 w-full rounded-xl bg-[#F7FBFE] px-3 text-sm font-semibold tabular-nums text-[#0B132B] focus-visible:outline-2 focus-visible:outline-[#0077B6]"
             />
           </div>
 
@@ -176,7 +226,7 @@ export function AdminCouponsSection({
               id="coupon-workshop"
               value={workshopId}
               onChange={(e) => setWorkshopId(e.target.value)}
-              className="h-10 w-full rounded-xl border border-[#ADE8F4] bg-[#F7FBFE] px-3 text-sm text-[#0B132B]"
+              className="h-10 w-full rounded-xl bg-[#F7FBFE] px-3 text-sm text-[#0B132B] focus-visible:outline-2 focus-visible:outline-[#0077B6]"
             >
               <option value="">Global (todos los talleres)</option>
               {workshops.map((w) => (
@@ -200,7 +250,7 @@ export function AdminCouponsSection({
               min={0}
               value={minBookingClp}
               onChange={(e) => setMinBookingClp(e.target.value)}
-              className="h-10 w-full rounded-xl border border-[#ADE8F4] bg-[#F7FBFE] px-3 text-sm tabular-nums text-[#0B132B]"
+              className="h-10 w-full rounded-xl bg-[#F7FBFE] px-3 text-sm tabular-nums text-[#0B132B] focus-visible:outline-2 focus-visible:outline-[#0077B6]"
             />
           </div>
 
@@ -218,7 +268,7 @@ export function AdminCouponsSection({
               value={maxUses}
               onChange={(e) => setMaxUses(e.target.value)}
               placeholder="Ilimitado"
-              className="h-10 w-full rounded-xl border border-[#ADE8F4] bg-[#F7FBFE] px-3 text-sm tabular-nums text-[#0B132B]"
+              className="h-10 w-full rounded-xl bg-[#F7FBFE] px-3 text-sm tabular-nums text-[#0B132B] focus-visible:outline-2 focus-visible:outline-[#0077B6]"
             />
           </div>
 
@@ -234,7 +284,7 @@ export function AdminCouponsSection({
               type="datetime-local"
               value={expiresAt}
               onChange={(e) => setExpiresAt(e.target.value)}
-              className="h-10 w-full rounded-xl border border-[#ADE8F4] bg-[#F7FBFE] px-3 text-sm text-[#0B132B]"
+              className="h-10 w-full rounded-xl bg-[#F7FBFE] px-3 text-sm text-[#0B132B] focus-visible:outline-2 focus-visible:outline-[#0077B6]"
             />
           </div>
 
@@ -251,12 +301,51 @@ export function AdminCouponsSection({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Campaña primavera / compensación"
-              className="h-10 w-full rounded-xl border border-[#ADE8F4] bg-[#F7FBFE] px-3 text-sm text-[#0B132B]"
+              className="h-10 w-full rounded-xl bg-[#F7FBFE] px-3 text-sm text-[#0B132B] focus-visible:outline-2 focus-visible:outline-[#0077B6]"
             />
           </div>
 
-          <div className="sm:col-span-2 lg:col-span-4 flex justify-end">
-            <Button type="submit" size="md" disabled={isPending}>
+          {/* Eligibility toggles */}
+          <div className="flex flex-col gap-3 rounded-2xl bg-[#F7FBFE] p-4 sm:col-span-2 lg:col-span-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-6">
+              <div className="flex items-center gap-3">
+                <Switch
+                  checked={firstBookingOnly}
+                  onCheckedChange={(checked) => {
+                    setFirstBookingOnly(checked);
+                    if (checked) setRequiresAuth(true);
+                  }}
+                  aria-label="Cupón solo para primera reserva"
+                />
+                <div>
+                  <p className="text-xs font-bold text-[#023E8A]">
+                    Solo primera reserva
+                  </p>
+                  <p className="text-[11px] text-[#4A5872]">
+                    Ideal para bienvenida de nuevos ciclistas
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <Switch
+                  checked={requiresAuth || firstBookingOnly}
+                  disabled={firstBookingOnly}
+                  onCheckedChange={setRequiresAuth}
+                  aria-label="Cupón requiere cuenta registrada"
+                />
+                <div>
+                  <p className="text-xs font-bold text-[#023E8A]">
+                    Requiere cuenta registrada
+                  </p>
+                  <p className="text-[11px] text-[#4A5872]">
+                    No aplica para compras como invitado
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <Button type="submit" size="md" disabled={isPending} className="min-h-10 shrink-0">
               <Plus className="h-4 w-4" aria-hidden="true" />
               {isPending ? "Creando..." : "Crear cupón"}
             </Button>
@@ -264,17 +353,66 @@ export function AdminCouponsSection({
         </form>
       </section>
 
-      <section className="space-y-3">
-        <h3 className="text-lg font-bold text-[#023E8A]">
-          Cupones creados ({coupons.length})
-        </h3>
-        {coupons.length === 0 ? (
-          <div className="rounded-3xl border border-[#ADE8F4] bg-white p-8 text-center text-sm text-[#4A5872]">
-            Aún no hay cupones registrados. Crea el primero arriba para promociones o compensaciones.
+      <section ref={listTopRef} className="space-y-4 scroll-mt-6">
+        <div className="flex flex-col justify-between gap-3 rounded-3xl bg-white p-4 shadow-[0_10px_28px_rgba(2,62,138,0.06)] sm:flex-row sm:items-center">
+          <div className="relative flex-1">
+            <Search
+              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#0077B6]"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              placeholder="Buscar por código, descripción o taller..."
+              aria-label="Buscar cupón"
+              className="h-10 w-full rounded-xl bg-[#F7FBFE] pl-10 pr-3 text-sm text-[#0B132B] focus-visible:outline-2 focus-visible:outline-[#0077B6]"
+            />
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {(
+              [
+                { key: "all", label: "Todos" },
+                { key: "active", label: "Activos" },
+                { key: "inactive", label: "Desactivados" },
+                { key: "expired", label: "Vencidos" },
+              ] as const
+            ).map((pill) => {
+              const active = statusFilter === pill.key;
+              return (
+                <button
+                  key={pill.key}
+                  type="button"
+                  onClick={() => {
+                    setStatusFilter(pill.key);
+                    setPage(1);
+                  }}
+                  aria-pressed={active}
+                  className={cn(
+                    "min-h-8 rounded-full px-3 text-xs font-semibold transition-colors cursor-pointer",
+                    active
+                      ? "bg-[#023E8A] text-white"
+                      : "bg-[#F7FBFE] text-[#4A5872] hover:bg-[#CAF0F8]/60 hover:text-[#023E8A]"
+                  )}
+                >
+                  {pill.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {filteredCoupons.length === 0 ? (
+          <div className="rounded-3xl bg-white p-8 text-center text-sm text-[#4A5872] shadow-[0_10px_28px_rgba(2,62,138,0.06)]">
+            No hay cupones que coincidan con el filtro aplicado.
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {coupons.map((c) => {
+            {paginatedCoupons.map((c) => {
               const scopeLabel = c.workshop_id
                 ? workshopMap.get(c.workshop_id) ?? `Taller #${c.workshop_id}`
                 : "Global (todos los talleres)";
@@ -284,7 +422,7 @@ export function AdminCouponsSection({
               return (
                 <article
                   key={c.id}
-                  className="flex flex-col justify-between gap-3 rounded-3xl border border-[#ADE8F4] bg-white p-5 shadow-[0_8px_24px_rgba(2,62,138,0.05)]"
+                  className="flex flex-col justify-between gap-3 rounded-3xl bg-white p-5 shadow-[0_10px_28px_rgba(2,62,138,0.06)]"
                 >
                   <div className="space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -295,9 +433,7 @@ export function AdminCouponsSection({
                         </span>
                       </div>
                       <Badge
-                        variant={
-                          !c.active || isExpired ? "danger" : "success"
-                        }
+                        variant={!c.active || isExpired ? "danger" : "success"}
                       >
                         {!c.active
                           ? "Desactivado"
@@ -313,6 +449,19 @@ export function AdminCouponsSection({
                         : `${formatClp(c.discount_value)} de descuento`}{" "}
                       · {scopeLabel}
                     </p>
+
+                    <div className="flex flex-wrap gap-1.5">
+                      {c.first_booking_only && (
+                        <span className="rounded-full bg-[#CAF0F8]/80 px-2.5 py-0.5 text-[11px] font-bold text-[#023E8A]">
+                          1ª reserva
+                        </span>
+                      )}
+                      {c.requires_auth && (
+                        <span className="rounded-full bg-[#F7FBFE] px-2.5 py-0.5 text-[11px] font-semibold text-[#4A5872]">
+                          Requiere cuenta
+                        </span>
+                      )}
+                    </div>
 
                     {c.description && (
                       <p className="text-xs text-[#4A5872]">{c.description}</p>
@@ -341,6 +490,7 @@ export function AdminCouponsSection({
                       variant={c.active ? "outline" : "primary"}
                       disabled={isPending}
                       onClick={() => handleToggle(c.id, !c.active)}
+                      className="min-h-9"
                     >
                       <Power className="h-3.5 w-3.5" aria-hidden="true" />
                       {c.active ? "Desactivar cupón" : "Activar cupón"}
@@ -351,6 +501,19 @@ export function AdminCouponsSection({
             })}
           </div>
         )}
+
+        <AdminPaginationBar
+          totalItems={filteredCoupons.length}
+          currentPage={safePage}
+          pageSize={pageSize}
+          itemLabel="cupones"
+          scrollTargetRef={listTopRef}
+          onPageChange={setPage}
+          onPageSizeChange={(nextSize) => {
+            setPageSize(nextSize);
+            setPage(1);
+          }}
+        />
       </section>
     </div>
   );

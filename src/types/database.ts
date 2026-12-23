@@ -458,9 +458,15 @@ isOneToOne: false
           }
           Functions: {
             "admin_create_coupon":
-{ Args: { "p_code": string,"p_description": string,"p_discount_type": string,"p_discount_value": number,"p_expires_at"?: string,"p_max_uses"?: number,"p_min_booking_clp"?: number,"p_workshop_id"?: number }; Returns: {
+{ Args: { "p_code": string,"p_description": string,"p_discount_type": string,"p_discount_value": number,"p_expires_at"?: string,"p_first_booking_only"?: boolean,"p_max_uses"?: number,"p_min_booking_clp"?: number,"p_requires_auth"?: boolean,"p_workshop_id"?: number }; Returns: {
               "code": string,"coupon_id": number
             }[]
+                           },
+"admin_dashboard_metrics":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"admin_get_booking_diagnostics":
+{ Args: { "p_booking_id": number }; Returns: Json
                            },
 "admin_intervene_booking":
 { Args: { "p_action": string,"p_booking_id": number,"p_reason"?: string }; Returns: {
@@ -495,6 +501,11 @@ isOneToOne: false
 "admin_update_user_role":
 { Args: { "p_new_role": string,"p_target_user_id": string }; Returns: {
               "role": string,"user_id": string
+            }[]
+                           },
+"admin_update_workshop_profile":
+{ Args: { "p_address": string,"p_commune_slug": string,"p_description": string,"p_max_daily_bikes": number,"p_min_advance_hours": number,"p_name": string,"p_phone": string,"p_workshop_id": number }; Returns: {
+              "name": string,"workshop_id": number
             }[]
                            },
 "admin_update_workshop_settings":
@@ -606,6 +617,11 @@ isOneToOne: false
 "validate_coupon":
 { Args: { "p_code": string,"p_price_clp": number,"p_workshop_id": number }; Returns: {
               "code": string,"discount_clp": number,"discount_type": string,"discount_value": number,"final_price_clp": number,"message": string,"valid": boolean
+            }[]
+                           },
+"workshop_resubmit_application":
+{ Args: { "p_address": string,"p_commune_slug": string,"p_description": string,"p_name": string,"p_phone": string,"p_workshop_id": number }; Returns: {
+              "status": string,"workshop_id": number
             }[]
                            }
           }

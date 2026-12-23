@@ -27,10 +27,18 @@ import {
   adminSetUserSuspensionAction,
   adminUpdateUserRoleAction,
 } from "@/app/admin/actions";
+import {
+  ACTIVE_BOOKING_STATUSES,
+  BOOKING_STATUS_META,
+  formatBookingDate,
+  formatBookingTime,
+  type BookingStatus,
+} from "@/lib/bookings";
 import { AdminPaginationBar } from "@/components/admin/AdminPaginationBar";
 import type {
   AdminActionFeedback,
   AdminBikeItem,
+  AdminBookingItem,
   AdminUserItem,
 } from "@/components/admin/types";
 import { cn } from "@/lib/utils";
@@ -38,6 +46,8 @@ import { cn } from "@/lib/utils";
 interface AdminCyclistsSectionProps {
   users: AdminUserItem[];
   bikes: AdminBikeItem[];
+  bookings: AdminBookingItem[];
+  onInspectBookings?: (query: string) => void;
   onFeedback: (feedback: AdminActionFeedback) => void;
   onRefresh: () => void;
 }
@@ -80,8 +90,10 @@ function computeInitials(fullName?: string | null, email?: string | null): strin
 interface CyclistDrawerBodyProps {
   cyclist: AdminUserItem;
   bikes: AdminBikeItem[];
+  bookings: AdminBookingItem[];
   communeMap: Map<string, string>;
   bikeTypeMap: Map<string, string>;
+  onInspectBookings?: (query: string) => void;
   onFeedback: (feedback: AdminActionFeedback) => void;
   onRefresh: () => void;
   onClose: () => void;
@@ -90,17 +102,23 @@ interface CyclistDrawerBodyProps {
 function CyclistDrawerBody({
   cyclist,
   bikes,
+  bookings,
   communeMap,
   bikeTypeMap,
+  onInspectBookings,
   onFeedback,
   onRefresh,
   onClose,
 }: CyclistDrawerBodyProps) {
   const [reason, setReason] = React.useState(cyclist.suspended_reason ?? "");
   const [confirmPromote, setConfirmPromote] = React.useState(false);
+  const [confirmSuspend, setConfirmSuspend] = React.useState(false);
   const [isPending, startTransition] = React.useTransition();
 
   const activeBikes = bikes.filter((b) => !b.archived_at);
+  const activeBookings = bookings.filter((b) =>
+    ACTIVE_BOOKING_STATUSES.has(b.status)
+  );
   const communeLabel = cyclist.preferred_commune_slug
     ? communeMap.get(cyclist.preferred_commune_slug) ??
       cyclist.preferred_commune_slug
@@ -259,6 +277,66 @@ function CyclistDrawerBody({
           )}
         </section>
 
+        {/* Recent bookings */}
+        <section className="space-y-3 border-t border-[#E6EFF6] pt-5">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#023E8A]">
+              Últimas reservas ({bookings.length})
+            </h3>
+            {onInspectBookings && bookings.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onInspectBookings(cyclist.email);
+                }}
+                className="text-[11px] font-bold text-[#0077B6] hover:underline cursor-pointer"
+              >
+                Ver todas en Reservas
+              </button>
+            )}
+          </div>
+
+          {bookings.length === 0 ? (
+            <p className="rounded-2xl bg-[#F7FBFE] p-4 text-xs text-[#4A5872]">
+              Aún no registra reservas en la plataforma.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {bookings.slice(0, 8).map((bk) => {
+                const st =
+                  BOOKING_STATUS_META[bk.status as BookingStatus] ?? {
+                    label: bk.status,
+                    variant: "outline" as const,
+                  };
+                return (
+                  <div
+                    key={bk.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#F7FBFE] px-3.5 py-2.5 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-mono font-bold text-[#023E8A]">
+                          {bk.booking_code}
+                        </span>
+                        <Badge variant={st.variant}>{st.label}</Badge>
+                      </div>
+                      <p className="mt-0.5 truncate text-[11px] text-[#4A5872]">
+                        {bk.workshop_name} · {bk.service_label} ·{" "}
+                        {formatBookingDate(bk.scheduled_date)}{" "}
+                        {formatBookingTime(bk.scheduled_time)}
+                      </p>
+                    </div>
+                    <span className="shrink-0 font-extrabold text-[#023E8A] tabular-nums">
+                      {formatClp(bk.price_clp)}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
         {/* Moderation */}
         <section className="space-y-3 border-t border-[#E6EFF6] pt-5">
           <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#023E8A]">
@@ -281,17 +359,63 @@ function CyclistDrawerBody({
                 aria-label="Motivo de suspensión"
                 className="w-full resize-none rounded-2xl border border-[#ADE8F4] bg-[#F7FBFE] px-3.5 py-2.5 text-xs text-[#0B132B] focus-visible:outline-2 focus-visible:outline-[#0077B6]"
               />
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={isPending}
-                onClick={() => handleSuspension(true)}
-                className="min-h-10 border-rose-200 text-rose-700 hover:bg-rose-50"
-              >
-                <Ban className="h-4 w-4" aria-hidden="true" />
-                Suspender cuenta
-              </Button>
+              {confirmSuspend ? (
+                <div className="space-y-2.5 rounded-2xl bg-amber-50 p-3.5 text-xs text-amber-950">
+                  <p className="font-bold">
+                    Este ciclista tiene {activeBookings.length}{" "}
+                    {activeBookings.length === 1
+                      ? "reserva activa"
+                      : "reservas activas"}
+                    .
+                  </p>
+                  <p className="text-amber-900">
+                    No se cancelarán automáticamente:{" "}
+                    <span className="font-mono font-bold">
+                      {activeBookings
+                        .slice(0, 6)
+                        .map((b) => b.booking_code)
+                        .join(", ")}
+                    </span>
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={isPending}
+                      onClick={() => handleSuspension(true)}
+                      className="bg-rose-700 hover:bg-rose-800"
+                    >
+                      Confirmar suspensión
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setConfirmSuspend(false)}
+                    >
+                      Cancelar
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={isPending}
+                  onClick={() => {
+                    if (activeBookings.length > 0) {
+                      setConfirmSuspend(true);
+                    } else {
+                      handleSuspension(true);
+                    }
+                  }}
+                  className="min-h-10 border-rose-200 text-rose-700 hover:bg-rose-50"
+                >
+                  <Ban className="h-4 w-4" aria-hidden="true" />
+                  Suspender cuenta
+                </Button>
+              )}
             </div>
           ) : (
             <Button
@@ -359,6 +483,8 @@ function CyclistDrawerBody({
 export function AdminCyclistsSection({
   users,
   bikes,
+  bookings,
+  onInspectBookings,
   onFeedback,
   onRefresh,
 }: AdminCyclistsSectionProps) {
@@ -656,8 +782,15 @@ export function AdminCyclistsSection({
               key={selectedCyclist.id}
               cyclist={selectedCyclist}
               bikes={bikesByUser.get(selectedCyclist.id) ?? []}
+              bookings={bookings.filter(
+                (b) =>
+                  b.user_id === selectedCyclist.id ||
+                  b.customer_email.toLowerCase() ===
+                    selectedCyclist.email.toLowerCase()
+              )}
               communeMap={communeMap}
               bikeTypeMap={bikeTypeMap}
+              onInspectBookings={onInspectBookings}
               onFeedback={onFeedback}
               onRefresh={onRefresh}
               onClose={() => setSelectedCyclistId(null)}

@@ -10,10 +10,19 @@ import {
   CreditCard,
   ExternalLink,
   Link2Off,
+  Pencil,
   QrCode,
   X,
 } from "lucide-react";
 import type { ProfileDrawerUser } from "@/components/perfil/ProfileDrawer";
+import {
+  Drawer,
+  DrawerClose,
+  DrawerContent,
+  DrawerDescription,
+  DrawerHeader,
+  DrawerTitle,
+} from "@/components/ui/drawer";
 import {
   WorkshopAppFrame,
   type WorkshopViewKey,
@@ -36,6 +45,7 @@ import { cn } from "@/lib/utils";
 import {
   confirmPickupQrAction,
   disconnectWorkshopMpAction,
+  resubmitRejectedWorkshopAction,
   toggleBlockedDateAction,
   toggleScheduleSlotAction,
   updateWorkshopAgendaSettingsAction,
@@ -56,6 +66,7 @@ export interface WorkshopDashboardProps {
     commune_slug: string;
     address: string;
     phone: string | null;
+    description: string | null;
     status: string;
     rejection_reason: string | null;
     rating_avg: number;
@@ -111,6 +122,193 @@ const WEEKDAYS = [
 
 const DEFAULT_SLOT_TIMES = ["09:30", "11:30", "15:00", "17:00"];
 
+function subscribeDesktopMedia(callback: () => void) {
+  if (typeof window === "undefined") return () => {};
+  const mq = window.matchMedia("(min-width: 1024px)");
+  mq.addEventListener("change", callback);
+  return () => mq.removeEventListener("change", callback);
+}
+
+function getDesktopMediaSnapshot() {
+  if (typeof window === "undefined") return true;
+  return window.matchMedia("(min-width: 1024px)").matches;
+}
+
+function getDesktopMediaServerSnapshot() {
+  return true;
+}
+
+interface ResubmitWorkshopDrawerBodyProps {
+  workshop: WorkshopDashboardProps["workshop"];
+  onFeedback: (fb: { error?: string; success?: string }) => void;
+  onSuccess: () => void;
+  onClose: () => void;
+}
+
+function ResubmitWorkshopDrawerBody({
+  workshop,
+  onFeedback,
+  onSuccess,
+  onClose,
+}: ResubmitWorkshopDrawerBodyProps) {
+  const [name, setName] = React.useState(workshop.name);
+  const [communeSlug, setCommuneSlug] = React.useState(workshop.commune_slug);
+  const [address, setAddress] = React.useState(workshop.address);
+  const [phone, setPhone] = React.useState(workshop.phone ?? "");
+  const [description, setDescription] = React.useState(
+    workshop.description ?? ""
+  );
+  const [localError, setLocalError] = React.useState<string | null>(null);
+  const [isPending, startTransition] = React.useTransition();
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setLocalError(null);
+    startTransition(async () => {
+      const res = await resubmitRejectedWorkshopAction({
+        workshopId: workshop.id,
+        name,
+        communeSlug,
+        address,
+        phone,
+        description,
+      });
+      if (res.error) {
+        setLocalError(res.error);
+        return;
+      }
+      onFeedback(res);
+      onSuccess();
+      onClose();
+    });
+  }
+
+  return (
+    <>
+      <DrawerHeader className="flex-row items-start justify-between gap-3">
+        <div className="min-w-0 space-y-1">
+          <DrawerTitle>Corregir y reenviar postulación</DrawerTitle>
+          <DrawerDescription>
+            Ajusta los datos observados y vuelve a enviar tu taller a revisión.
+          </DrawerDescription>
+        </div>
+        <DrawerClose
+          aria-label="Cerrar formulario"
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F7FBFE] text-[#4A5872] transition-colors hover:bg-[#CAF0F8]/70 hover:text-[#023E8A] cursor-pointer"
+        >
+          <X className="h-4 w-4" aria-hidden="true" />
+        </DrawerClose>
+      </DrawerHeader>
+
+      <form
+        onSubmit={handleSubmit}
+        className="flex flex-1 flex-col overflow-y-auto px-5 py-5 space-y-4 sm:px-6"
+      >
+        {workshop.rejection_reason && (
+          <div className="rounded-2xl bg-rose-50 px-4 py-3 text-xs text-rose-900">
+            <strong>Observación del equipo icibici:</strong>{" "}
+            {workshop.rejection_reason}
+          </div>
+        )}
+
+        {localError && (
+          <div
+            role="alert"
+            className="rounded-2xl bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-900"
+          >
+            {localError}
+          </div>
+        )}
+
+        <label className="block space-y-1.5">
+          <span className="text-xs font-bold uppercase tracking-wide text-[#023E8A]">
+            Nombre del taller *
+          </span>
+          <input
+            type="text"
+            required
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className="h-10 w-full rounded-xl border border-[#ADE8F4] bg-[#F7FBFE] px-3 text-sm text-[#0B132B]"
+          />
+        </label>
+
+        <label className="block space-y-1.5">
+          <span className="text-xs font-bold uppercase tracking-wide text-[#023E8A]">
+            Comuna *
+          </span>
+          <select
+            value={communeSlug}
+            onChange={(e) => setCommuneSlug(e.target.value)}
+            className="h-10 w-full rounded-xl border border-[#ADE8F4] bg-[#F7FBFE] px-3 text-sm text-[#0B132B]"
+          >
+            {COMMUNES.map((c) => (
+              <option key={c.slug} value={c.slug}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="block space-y-1.5">
+          <span className="text-xs font-bold uppercase tracking-wide text-[#023E8A]">
+            Dirección *
+          </span>
+          <input
+            type="text"
+            required
+            value={address}
+            onChange={(e) => setAddress(e.target.value)}
+            className="h-10 w-full rounded-xl border border-[#ADE8F4] bg-[#F7FBFE] px-3 text-sm text-[#0B132B]"
+          />
+        </label>
+
+        <label className="block space-y-1.5">
+          <span className="text-xs font-bold uppercase tracking-wide text-[#023E8A]">
+            Teléfono / WhatsApp *
+          </span>
+          <input
+            type="tel"
+            required
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            className="h-10 w-full rounded-xl border border-[#ADE8F4] bg-[#F7FBFE] px-3 text-sm text-[#0B132B]"
+          />
+        </label>
+
+        <label className="block space-y-1.5">
+          <span className="text-xs font-bold uppercase tracking-wide text-[#023E8A]">
+            Descripción del taller
+          </span>
+          <textarea
+            rows={4}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Describe tu especialidad, experiencia y qué incluye tu atención..."
+            className="w-full resize-none rounded-xl border border-[#ADE8F4] bg-[#F7FBFE] px-3 py-2.5 text-sm text-[#0B132B]"
+          />
+        </label>
+
+        <div className="mt-auto flex flex-wrap gap-2 border-t border-[#E6EFF6] pt-4">
+          <Button type="submit" size="md" disabled={isPending} className="min-h-10">
+            {isPending ? "Reenviando..." : "Reenviar a revisión"}
+          </Button>
+          <Button
+            type="button"
+            size="md"
+            variant="ghost"
+            disabled={isPending}
+            onClick={onClose}
+            className="min-h-10"
+          >
+            Cancelar
+          </Button>
+        </div>
+      </form>
+    </>
+  );
+}
+
 export function WorkshopDashboardClient({
   user,
   workshop,
@@ -126,6 +324,12 @@ export function WorkshopDashboardClient({
   mpErrorParam,
 }: WorkshopDashboardProps) {
   const router = useRouter();
+  const isDesktop = React.useSyncExternalStore(
+    subscribeDesktopMedia,
+    getDesktopMediaSnapshot,
+    getDesktopMediaServerSnapshot
+  );
+  const [resubmitDrawerOpen, setResubmitDrawerOpen] = React.useState(false);
   const [sessionUser, setSessionUser] = React.useState<ProfileDrawerUser>(user);
   const [activeTab, setActiveTab] = React.useState<WorkshopViewKey>(() => {
     if (
@@ -348,8 +552,24 @@ export function WorkshopDashboardClient({
       )}
 
       {workshop.status === "rejected" && (
-        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
-          Inscripción rechazada{workshop.rejection_reason ? `: ${workshop.rejection_reason}` : "."}
+        <div className="flex flex-col justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900 sm:flex-row sm:items-center">
+          <div>
+            <p className="font-bold">Inscripción rechazada</p>
+            <p className="text-xs text-rose-800">
+              {workshop.rejection_reason
+                ? `Motivo indicado: ${workshop.rejection_reason}`
+                : "Revisa los datos de tu taller y vuelve a enviarlo a revisión."}
+            </p>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => setResubmitDrawerOpen(true)}
+            className="min-h-10 shrink-0"
+          >
+            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+            Corregir y reenviar a revisión
+          </Button>
         </div>
       )}
 
@@ -912,6 +1132,24 @@ export function WorkshopDashboardClient({
           </div>
         </section>
       )}
+
+      <Drawer
+        open={resubmitDrawerOpen}
+        onOpenChange={setResubmitDrawerOpen}
+        direction={isDesktop ? "right" : "bottom"}
+      >
+        <DrawerContent
+          className={cn(isDesktop ? "max-w-[500px]" : "max-h-[92dvh]")}
+        >
+          <ResubmitWorkshopDrawerBody
+            key={`${workshop.id}-${resubmitDrawerOpen ? "open" : "closed"}`}
+            workshop={workshop}
+            onFeedback={setFeedback}
+            onSuccess={() => router.refresh()}
+            onClose={() => setResubmitDrawerOpen(false)}
+          />
+        </DrawerContent>
+      </Drawer>
     </WorkshopAppFrame>
   );
 }

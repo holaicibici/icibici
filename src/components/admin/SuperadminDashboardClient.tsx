@@ -19,6 +19,7 @@ import type {
   AdminBikeItem,
   AdminBookingItem,
   AdminCouponItem,
+  AdminDashboardMetrics,
   AdminReviewItem,
   AdminTabKey,
   AdminUserItem,
@@ -30,6 +31,7 @@ interface SuperadminDashboardClientProps {
   initialTab: AdminTabKey;
   user: ProfileDrawerUser;
   currentAdminId: string;
+  metrics: AdminDashboardMetrics;
   workshops: AdminWorkshopItem[];
   users: AdminUserItem[];
   bikes: AdminBikeItem[];
@@ -46,37 +48,37 @@ const SECTION_META: Record<
   resumen: {
     title: "Centro de Control Superadmin",
     subtitle:
-      "Visión general de ventas, comisiones, red de talleres, ciclistas y actividad reciente.",
+      "Visión financiera exacta por período, rendimiento por taller, red y actividad reciente.",
   },
   talleres: {
     title: "Talleres y postulaciones",
     subtitle:
-      "Revisa solicitudes pendientes, servicios declarados, comisiones % y visibilidad en el buscador.",
+      "Revisa solicitudes pendientes, edita fichas básicas, ajusta comisiones % y gestiona visibilidad.",
   },
   ciclistas: {
     title: "Ciclistas",
     subtitle:
-      "Catálogo paginado de clientes ciclistas, sus bicicletas registradas, gasto histórico y moderación.",
+      "Catálogo paginado de clientes ciclistas, sus bicicletas, reservas recientes y moderación.",
   },
   equipo: {
     title: "Equipo icibici",
     subtitle:
-      "Gestiona los administradores de la plataforma y consulta las cuentas de dueños de taller.",
+      "Gestiona los administradores de la plataforma y las cuentas de responsables de taller.",
   },
   reservas: {
     title: "Reservas globales",
     subtitle:
-      "Supervisa todas las reservas de la plataforma e interviene disputas o cancelaciones con reembolso.",
+      "Supervisa todas las reservas, consulta logs de Mercado Pago y correos, e interviene casos de soporte.",
   },
   cupones: {
     title: "Cupones y promociones",
     subtitle:
-      "Crea descuentos globales o por taller canjeables directamente en el checkout.",
+      "Crea descuentos globales o por taller con reglas de primera reserva y cuenta registrada.",
   },
   resenas: {
     title: "Moderación de reseñas",
     subtitle:
-      "Oculta o restaura evaluaciones recalculando automáticamente la nota visible del taller.",
+      "Detecta evaluaciones bajas, revisa las 5 dimensiones y oculta o restaura comentarios.",
   },
   auditoria: {
     title: "Registro de auditoría",
@@ -89,6 +91,7 @@ export function SuperadminDashboardClient({
   initialTab,
   user,
   currentAdminId,
+  metrics,
   workshops,
   users,
   bikes,
@@ -100,6 +103,10 @@ export function SuperadminDashboardClient({
   const router = useRouter();
   const [activeTab, setActiveTab] = React.useState<AdminTabKey>(initialTab);
   const [feedback, setFeedback] = React.useState<AdminActionFeedback>({});
+  const [bookingSearchJump, setBookingSearchJump] = React.useState<{
+    query: string;
+    nonce: number;
+  }>({ query: "", nonce: 0 });
 
   const counts = React.useMemo(
     () => ({
@@ -118,9 +125,26 @@ export function SuperadminDashboardClient({
   function selectTab(nextTab: AdminTabKey) {
     setActiveTab(nextTab);
     setFeedback({});
+    if (nextTab !== "reservas") {
+      setBookingSearchJump((prev) =>
+        prev.query ? { query: "", nonce: prev.nonce + 1 } : prev
+      );
+    }
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);
       url.searchParams.set("tab", nextTab);
+      window.history.replaceState(null, "", url.toString());
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }
+
+  function jumpToBookings(query: string) {
+    setBookingSearchJump((prev) => ({ query, nonce: prev.nonce + 1 }));
+    setActiveTab("reservas");
+    setFeedback({});
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", "reservas");
       window.history.replaceState(null, "", url.toString());
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
@@ -168,6 +192,7 @@ export function SuperadminDashboardClient({
 
       {activeTab === "resumen" && (
         <AdminOverviewSection
+          metrics={metrics}
           workshops={workshops}
           users={users}
           bookings={bookings}
@@ -182,6 +207,8 @@ export function SuperadminDashboardClient({
         <AdminWorkshopsSection
           workshops={workshops}
           users={users}
+          bookings={bookings}
+          onInspectBookings={jumpToBookings}
           onFeedback={setFeedback}
           onRefresh={() => router.refresh()}
         />
@@ -191,6 +218,8 @@ export function SuperadminDashboardClient({
         <AdminCyclistsSection
           users={users}
           bikes={bikes}
+          bookings={bookings}
+          onInspectBookings={jumpToBookings}
           onFeedback={setFeedback}
           onRefresh={() => router.refresh()}
         />
@@ -199,7 +228,9 @@ export function SuperadminDashboardClient({
       {activeTab === "equipo" && (
         <AdminTeamSection
           users={users}
+          bookings={bookings}
           currentAdminId={currentAdminId}
+          onInspectBookings={jumpToBookings}
           onFeedback={setFeedback}
           onRefresh={() => router.refresh()}
         />
@@ -207,6 +238,8 @@ export function SuperadminDashboardClient({
 
       {activeTab === "reservas" && (
         <AdminBookingsSection
+          key={bookingSearchJump.nonce}
+          initialSearch={bookingSearchJump.query}
           bookings={bookings}
           onFeedback={setFeedback}
           onRefresh={() => router.refresh()}
@@ -225,6 +258,7 @@ export function SuperadminDashboardClient({
       {activeTab === "resenas" && (
         <AdminReviewsSection
           reviews={reviews}
+          onInspectBookings={jumpToBookings}
           onFeedback={setFeedback}
           onRefresh={() => router.refresh()}
         />

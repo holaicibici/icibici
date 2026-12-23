@@ -17,16 +17,20 @@ import {
   adminSetUserSuspensionAction,
   adminUpdateUserRoleAction,
 } from "@/app/admin/actions";
+import { ACTIVE_BOOKING_STATUSES } from "@/lib/bookings";
 import { AdminPaginationBar } from "@/components/admin/AdminPaginationBar";
 import type {
   AdminActionFeedback,
+  AdminBookingItem,
   AdminUserItem,
 } from "@/components/admin/types";
 import { cn } from "@/lib/utils";
 
 interface AdminTeamSectionProps {
   users: AdminUserItem[];
+  bookings: AdminBookingItem[];
   currentAdminId: string;
+  onInspectBookings?: (query: string) => void;
   onFeedback: (feedback: AdminActionFeedback) => void;
   onRefresh: () => void;
 }
@@ -52,7 +56,9 @@ function computeInitials(fullName?: string | null, email?: string | null): strin
 
 export function AdminTeamSection({
   users,
+  bookings,
   currentAdminId,
+  onInspectBookings,
   onFeedback,
   onRefresh,
 }: AdminTeamSectionProps) {
@@ -61,6 +67,9 @@ export function AdminTeamSection({
   const [subTab, setSubTab] = React.useState<"admins" | "workshops">("admins");
   const [promoteQuery, setPromoteQuery] = React.useState("");
   const [workshopSearch, setWorkshopSearch] = React.useState("");
+  const [confirmOwnerSuspendId, setConfirmOwnerSuspendId] = React.useState<
+    string | null
+  >(null);
   const [page, setPage] = React.useState(1);
   const [pageSize, setPageSize] = React.useState(10);
   const [isPending, startTransition] = React.useTransition();
@@ -425,79 +434,149 @@ export function AdminTeamSection({
               </div>
 
               <div className="divide-y divide-[#E6EFF6]">
-                {paginatedOwners.map((owner) => (
-                  <article
-                    key={owner.id}
-                    className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-[#F7FBFE]/70 sm:px-5 lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_110px_220px] lg:items-center lg:gap-4"
-                  >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#CAF0F8]/70 text-xs font-extrabold text-[#023E8A]">
-                        {computeInitials(owner.full_name, owner.email)}
-                      </span>
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-extrabold text-[#023E8A]">
-                          {owner.full_name || "Sin nombre"}
-                        </p>
-                        <p className="truncate text-xs text-[#4A5872]">
-                          {owner.email}
-                        </p>
-                      </div>
-                    </div>
+                {paginatedOwners.map((owner) => {
+                  const ownerActiveBookings = owner.workshop_name
+                    ? bookings.filter(
+                        (b) =>
+                          b.workshop_name === owner.workshop_name &&
+                          ACTIVE_BOOKING_STATUSES.has(b.status)
+                      )
+                    : [];
+                  const isConfirming = confirmOwnerSuspendId === owner.id;
 
-                    <div className="min-w-0 text-xs">
-                      <p className="truncate font-bold text-[#0B132B]">
-                        {owner.workshop_name || "Sin taller vinculado"}
-                      </p>
-                      {owner.workshop_status && (
-                        <p className="text-[11px] text-[#4A5872]">
-                          Estado taller:{" "}
-                          {WORKSHOP_STATUS_LABELS[owner.workshop_status] ??
-                            owner.workshop_status}
-                        </p>
-                      )}
-                    </div>
+                  return (
+                    <article
+                      key={owner.id}
+                      className="space-y-3 px-4 py-3.5 transition-colors hover:bg-[#F7FBFE]/70 sm:px-5"
+                    >
+                      <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_110px_220px] lg:items-center lg:gap-4">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#CAF0F8]/70 text-xs font-extrabold text-[#023E8A]">
+                            {computeInitials(owner.full_name, owner.email)}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-extrabold text-[#023E8A]">
+                              {owner.full_name || "Sin nombre"}
+                            </p>
+                            <p className="truncate text-xs text-[#4A5872]">
+                              {owner.email}
+                            </p>
+                          </div>
+                        </div>
 
-                    <div>
-                      <Badge
-                        variant={owner.is_suspended ? "danger" : "success"}
-                      >
-                        {owner.is_suspended ? "Suspendida" : "Activa"}
-                      </Badge>
-                    </div>
+                        <div className="min-w-0 text-xs">
+                          <p className="truncate font-bold text-[#0B132B]">
+                            {owner.workshop_name || "Sin taller vinculado"}
+                          </p>
+                          {owner.workshop_status && (
+                            <p className="text-[11px] text-[#4A5872]">
+                              Estado taller:{" "}
+                              {WORKSHOP_STATUS_LABELS[owner.workshop_status] ??
+                                owner.workshop_status}
+                            </p>
+                          )}
+                        </div>
 
-                    <div className="flex flex-wrap gap-2 lg:justify-end">
-                      {owner.is_suspended ? (
-                        <Button
-                          type="button"
-                          size="sm"
-                          disabled={isPending}
-                          onClick={() => handleSuspension(owner.id, false)}
-                          className="min-h-9"
-                        >
-                          <CheckCircle2
-                            className="h-3.5 w-3.5"
-                            aria-hidden="true"
-                          />
-                          Reactivar
-                        </Button>
-                      ) : (
-                        <>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            disabled={isPending}
-                            onClick={() => handleSuspension(owner.id, true)}
-                            className="min-h-9 text-rose-700 hover:bg-rose-50"
+                        <div>
+                          <Badge
+                            variant={owner.is_suspended ? "danger" : "success"}
                           >
-                            <Ban className="h-3.5 w-3.5" aria-hidden="true" />
-                            Suspender
-                          </Button>
-                        </>
+                            {owner.is_suspended ? "Suspendida" : "Activa"}
+                          </Badge>
+                        </div>
+
+                        <div className="flex flex-wrap gap-2 lg:justify-end">
+                          {owner.is_suspended ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              disabled={isPending}
+                              onClick={() => handleSuspension(owner.id, false)}
+                              className="min-h-9"
+                            >
+                              <CheckCircle2
+                                className="h-3.5 w-3.5"
+                                aria-hidden="true"
+                              />
+                              Reactivar
+                            </Button>
+                          ) : (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              disabled={isPending}
+                              onClick={() => setConfirmOwnerSuspendId(owner.id)}
+                              className="min-h-9 text-rose-700 hover:bg-rose-50"
+                            >
+                              <Ban className="h-3.5 w-3.5" aria-hidden="true" />
+                              Suspender
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+
+                      {isConfirming && (
+                        <div className="space-y-2 rounded-2xl bg-amber-50 p-3.5 text-xs text-amber-950">
+                          <p className="font-bold">
+                            Al suspender esta cuenta, su taller{" "}
+                            {owner.workshop_name
+                              ? `“${owner.workshop_name}”`
+                              : "asociado"}{" "}
+                            también quedará suspendido y oculto de{" "}
+                            <strong>/buscar</strong>.
+                          </p>
+                          {ownerActiveBookings.length > 0 && (
+                            <p className="text-amber-900">
+                              Atención: tiene{" "}
+                              <strong>{ownerActiveBookings.length}</strong>{" "}
+                              {ownerActiveBookings.length === 1
+                                ? "reserva activa"
+                                : "reservas activas"}{" "}
+                              que no se cancelarán automáticamente.
+                            </p>
+                          )}
+                          <div className="flex flex-wrap gap-2">
+                            <Button
+                              type="button"
+                              size="sm"
+                              disabled={isPending}
+                              onClick={() => {
+                                setConfirmOwnerSuspendId(null);
+                                handleSuspension(owner.id, true);
+                              }}
+                              className="bg-rose-700 hover:bg-rose-800"
+                            >
+                              Confirmar suspensión
+                            </Button>
+                            {owner.workshop_name &&
+                              ownerActiveBookings.length > 0 &&
+                              onInspectBookings && (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() =>
+                                    onInspectBookings(owner.workshop_name!)
+                                  }
+                                >
+                                  Ver reservas activas
+                                </Button>
+                              )}
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => setConfirmOwnerSuspendId(null)}
+                            >
+                              Cancelar
+                            </Button>
+                          </div>
+                        </div>
                       )}
-                    </div>
-                  </article>
-                ))}
+                    </article>
+                  );
+                })}
               </div>
             </div>
           )}

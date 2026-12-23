@@ -10,6 +10,8 @@ import type {
   AdminBikeItem,
   AdminBookingItem,
   AdminCouponItem,
+  AdminDashboardMetrics,
+  AdminPeriodMetrics,
   AdminReviewItem,
   AdminTabKey,
   AdminUserItem,
@@ -52,6 +54,65 @@ function parseOpeningHours(
     return null;
   }
   return raw as Record<string, AdminWorkshopOpeningDay>;
+}
+
+const EMPTY_PERIOD_METRICS: AdminPeriodMetrics = {
+  total_bookings: 0,
+  paid_bookings: 0,
+  active_bookings: 0,
+  completed_bookings: 0,
+  cancelled_bookings: 0,
+  gmv_clp: 0,
+  discounts_clp: 0,
+  commissions_clp: 0,
+  by_workshop: [],
+};
+
+function normalizePeriodMetrics(raw: unknown): AdminPeriodMetrics {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return EMPTY_PERIOD_METRICS;
+  }
+  const obj = raw as Partial<AdminPeriodMetrics>;
+  return {
+    total_bookings: Number(obj.total_bookings ?? 0),
+    paid_bookings: Number(obj.paid_bookings ?? 0),
+    active_bookings: Number(obj.active_bookings ?? 0),
+    completed_bookings: Number(obj.completed_bookings ?? 0),
+    cancelled_bookings: Number(obj.cancelled_bookings ?? 0),
+    gmv_clp: Number(obj.gmv_clp ?? 0),
+    discounts_clp: Number(obj.discounts_clp ?? 0),
+    commissions_clp: Number(obj.commissions_clp ?? 0),
+    by_workshop: Array.isArray(obj.by_workshop)
+      ? obj.by_workshop.map((w) => ({
+          workshop_id: Number(w.workshop_id),
+          workshop_name: String(w.workshop_name ?? "Taller"),
+          commune_slug: String(w.commune_slug ?? ""),
+          commission_rate_pct: Number(w.commission_rate_pct ?? 0),
+          total_bookings: Number(w.total_bookings ?? 0),
+          paid_bookings: Number(w.paid_bookings ?? 0),
+          completed_bookings: Number(w.completed_bookings ?? 0),
+          gmv_clp: Number(w.gmv_clp ?? 0),
+          discounts_clp: Number(w.discounts_clp ?? 0),
+          commissions_clp: Number(w.commissions_clp ?? 0),
+        }))
+      : [],
+  };
+}
+
+function normalizeDashboardMetrics(raw: unknown): AdminDashboardMetrics {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return {
+      month: EMPTY_PERIOD_METRICS,
+      last_30d: EMPTY_PERIOD_METRICS,
+      all_time: EMPTY_PERIOD_METRICS,
+    };
+  }
+  const obj = raw as Partial<Record<"month" | "last_30d" | "all_time", unknown>>;
+  return {
+    month: normalizePeriodMetrics(obj.month),
+    last_30d: normalizePeriodMetrics(obj.last_30d),
+    all_time: normalizePeriodMetrics(obj.all_time),
+  };
 }
 
 async function AdminDashboardContent({ searchParams }: AdminPageProps) {
@@ -115,6 +176,7 @@ async function AdminDashboardContent({ searchParams }: AdminPageProps) {
     { data: couponRows },
     { data: reviewRows },
     { data: auditRows },
+    { data: metricsRaw },
   ] = await Promise.all([
     supabase
       .from("workshops")
@@ -163,6 +225,7 @@ async function AdminDashboardContent({ searchParams }: AdminPageProps) {
       .select(
         `
         id,
+        user_id,
         booking_code,
         workshop_id,
         service_label,
@@ -193,7 +256,7 @@ async function AdminDashboardContent({ searchParams }: AdminPageProps) {
     supabase
       .from("coupons")
       .select(
-        "id, code, description, discount_type, discount_value, min_booking_clp, max_uses, uses_count, workshop_id, active, expires_at, created_at"
+        "id, code, description, discount_type, discount_value, min_booking_clp, max_uses, uses_count, workshop_id, active, requires_auth, first_booking_only, expires_at, created_at"
       )
       .order("created_at", { ascending: false }),
     supabase
@@ -224,6 +287,7 @@ async function AdminDashboardContent({ searchParams }: AdminPageProps) {
       .select("id, admin_email, action, entity_type, entity_id, summary, created_at")
       .order("created_at", { ascending: false })
       .limit(100),
+    supabase.rpc("admin_dashboard_metrics"),
   ]);
 
   const workshops: AdminWorkshopItem[] = (workshopRows ?? []).map((row) => ({
@@ -302,6 +366,7 @@ async function AdminDashboardContent({ searchParams }: AdminPageProps) {
     const w = Array.isArray(row.workshops) ? row.workshops[0] : row.workshops;
     return {
       id: row.id,
+      user_id: row.user_id ?? null,
       booking_code: row.booking_code,
       workshop_id: row.workshop_id,
       workshop_name: w?.name ?? "Taller",
@@ -339,6 +404,8 @@ async function AdminDashboardContent({ searchParams }: AdminPageProps) {
     uses_count: Number(c.uses_count),
     workshop_id: c.workshop_id,
     active: Boolean(c.active),
+    requires_auth: Boolean(c.requires_auth),
+    first_booking_only: Boolean(c.first_booking_only),
     expires_at: c.expires_at,
     created_at: c.created_at,
   }));
@@ -386,11 +453,14 @@ async function AdminDashboardContent({ searchParams }: AdminPageProps) {
     role: profile.role,
   };
 
+  const metrics = normalizeDashboardMetrics(metricsRaw);
+
   return (
     <SuperadminDashboardClient
       initialTab={initialTab}
       user={profileUser}
       currentAdminId={user.id}
+      metrics={metrics}
       workshops={workshops}
       users={users}
       bikes={bikes}

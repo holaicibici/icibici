@@ -58,7 +58,7 @@ async function TalleresContent({ searchParams }: TalleresPageProps) {
   const { data: workshop } = await supabase
     .from("workshops")
     .select(
-      "id, slug, name, commune_slug, address, phone, status, rejection_reason, rating_avg, review_count, min_advance_hours, max_daily_bikes, commission_rate_pct, opening_hours, mp_connected, mp_account_id, mp_connected_at, mp_live_mode"
+      "id, slug, name, commune_slug, address, phone, description, status, rejection_reason, rating_avg, review_count, min_advance_hours, max_daily_bikes, commission_rate_pct, opening_hours, mp_connected, mp_account_id, mp_connected_at, mp_live_mode"
     )
     .eq("owner_id", user.id)
     .maybeSingle();

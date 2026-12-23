@@ -2,9 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { COMMUNES } from "@/lib/catalog";
-import { sendAdminNewWorkshopApplicationEmail } from "@/lib/email/resend";
-import { createAdminClient, hasAdminClientEnv } from "@/lib/supabase/admin";
+import { notifySuperadminsNewWorkshopApplication } from "@/lib/notifications/admin-alerts";
 import { createClient } from "@/lib/supabase/server";
 
 export interface OnboardingActionState {
@@ -119,71 +117,24 @@ export async function registerWorkshopAction(
     };
   }
 
-  try {
-    const adminEmails = new Set<string>();
-    const fallbackAdminEmail = process.env.ADMIN_NOTIFICATION_EMAIL?.trim();
-    if (fallbackAdminEmail && fallbackAdminEmail.includes("@")) {
-      adminEmails.add(fallbackAdminEmail.toLowerCase());
-    }
+  const ownerEmail =
+    existingUser?.email?.trim() || payload.email?.trim() || "Sin correo";
+  const ownerName =
+    (payload.ownerName ?? "").trim() ||
+    (typeof existingUser?.user_metadata?.full_name === "string"
+      ? existingUser.user_metadata.full_name.trim()
+      : "") ||
+    payload.name.trim();
 
-    if (hasAdminClientEnv()) {
-      const adminClient = createAdminClient();
-      if (adminClient) {
-        const { data: adminProfiles } = await adminClient
-          .from("profiles")
-          .select("id")
-          .eq("role", "admin")
-          .eq("is_suspended", false);
-
-        if (adminProfiles && adminProfiles.length > 0) {
-          const userLookups = await Promise.allSettled(
-            adminProfiles.map((row) => adminClient.auth.admin.getUserById(row.id))
-          );
-          for (const result of userLookups) {
-            if (result.status === "fulfilled") {
-              const email = result.value.data.user?.email?.trim().toLowerCase();
-              if (email && email.includes("@")) {
-                adminEmails.add(email);
-              }
-            }
-          }
-        }
-      }
-    }
-
-    if (adminEmails.size > 0) {
-      const communeLabel =
-        COMMUNES.find((c) => c.slug === payload.communeSlug)?.label ??
-        payload.communeSlug;
-      const ownerEmail =
-        existingUser?.email?.trim() || payload.email?.trim() || "Sin correo";
-      const ownerName =
-        (payload.ownerName ?? "").trim() ||
-        (typeof existingUser?.user_metadata?.full_name === "string"
-          ? existingUser.user_metadata.full_name.trim()
-          : "") ||
-        payload.name.trim();
-
-      await Promise.allSettled(
-        Array.from(adminEmails).map((email) =>
-          sendAdminNewWorkshopApplicationEmail(email, {
-            workshopName: payload.name.trim(),
-            communeLabel,
-            address: payload.address.trim(),
-            phone: payload.phone.trim(),
-            ownerName,
-            ownerEmail,
-            servicesCount: payload.services.length,
-          })
-        )
-      );
-    }
-  } catch (notifyErr) {
-    console.error(
-      "[icibici onboarding] No se pudo notificar al superadmin por correo:",
-      notifyErr
-    );
-  }
+  await notifySuperadminsNewWorkshopApplication({
+    workshopName: payload.name.trim(),
+    communeSlug: payload.communeSlug,
+    address: payload.address.trim(),
+    phone: payload.phone.trim(),
+    ownerName,
+    ownerEmail,
+    servicesCount: payload.services.length,
+  });
 
   revalidatePath("/", "layout");
   revalidatePath("/admin");

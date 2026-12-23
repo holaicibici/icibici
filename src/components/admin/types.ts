@@ -91,8 +91,69 @@ export interface AdminBikeItem {
   archived_at: string | null;
 }
 
+export type AdminPeriodKey = "month" | "last_30d" | "all_time";
+
+export interface AdminWorkshopPeriodMetric {
+  workshop_id: number;
+  workshop_name: string;
+  commune_slug: string;
+  commission_rate_pct: number;
+  total_bookings: number;
+  paid_bookings: number;
+  completed_bookings: number;
+  gmv_clp: number;
+  discounts_clp: number;
+  commissions_clp: number;
+}
+
+export interface AdminPeriodMetrics {
+  total_bookings: number;
+  paid_bookings: number;
+  active_bookings: number;
+  completed_bookings: number;
+  cancelled_bookings: number;
+  gmv_clp: number;
+  discounts_clp: number;
+  commissions_clp: number;
+  by_workshop: AdminWorkshopPeriodMetric[];
+}
+
+export interface AdminDashboardMetrics {
+  month: AdminPeriodMetrics;
+  last_30d: AdminPeriodMetrics;
+  all_time: AdminPeriodMetrics;
+}
+
+export interface AdminBookingNotificationLog {
+  id: number;
+  channel: string;
+  event_type: string;
+  recipient: string;
+  status: string;
+  provider_message_id: string | null;
+  error_message: string | null;
+  created_at: string;
+}
+
+export interface AdminBookingPaymentEvent {
+  id: number;
+  provider: string;
+  topic: string;
+  external_id: string;
+  status: string;
+  error_message: string | null;
+  processed_at: string | null;
+  created_at: string;
+}
+
+export interface AdminBookingDiagnostics {
+  notifications: AdminBookingNotificationLog[];
+  payment_events: AdminBookingPaymentEvent[];
+}
+
 export interface AdminBookingItem {
   id: number;
+  user_id: string | null;
   booking_code: string;
   workshop_id: number;
   workshop_name: string;
@@ -129,6 +190,8 @@ export interface AdminCouponItem {
   uses_count: number;
   workshop_id: number | null;
   active: boolean;
+  requires_auth: boolean;
+  first_booking_only: boolean;
   expires_at: string | null;
   created_at: string;
 }

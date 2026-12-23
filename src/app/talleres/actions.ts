@@ -13,6 +13,7 @@ import {
   notifyBookingCancelled,
   notifyPickupReviewInvite,
 } from "@/lib/notifications/dispatch";
+import { notifySuperadminsNewWorkshopApplication } from "@/lib/notifications/admin-alerts";
 import { refundBookingPaymentIfNeeded } from "@/lib/payments/mercadopago";
 import type { Json } from "@/types/database";
 import {
@@ -716,4 +717,74 @@ export async function disconnectWorkshopMpAction(
   revalidatePath("/talleres");
   revalidatePath("/buscar");
   return { success: "Cuenta de Mercado Pago desvinculada del taller." };
+}
+
+export async function resubmitRejectedWorkshopAction(input: {
+  workshopId: number;
+  name: string;
+  communeSlug: string;
+  address: string;
+  phone: string;
+  description: string;
+}): Promise<{ error?: string; success?: string }> {
+  if (!input.name.trim() || !input.address.trim() || !input.phone.trim()) {
+    return {
+      error: "Completa el nombre, dirección y teléfono de tu taller.",
+    };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { error: "Debes iniciar sesión para reenviar tu postulación." };
+  }
+
+  const { error } = await supabase.rpc("workshop_resubmit_application", {
+    p_workshop_id: input.workshopId,
+    p_name: input.name.trim(),
+    p_commune_slug: input.communeSlug,
+    p_address: input.address.trim(),
+    p_phone: input.phone.trim(),
+    p_description: input.description.trim(),
+  });
+
+  if (error) {
+    return {
+      error:
+        error.message || "No pudimos reenviar la postulación de tu taller.",
+    };
+  }
+
+  const { count: servicesCount } = await supabase
+    .from("workshop_services")
+    .select("id", { count: "exact", head: true })
+    .eq("workshop_id", input.workshopId)
+    .eq("active", true);
+
+  const ownerName =
+    typeof user.user_metadata?.full_name === "string" &&
+    user.user_metadata.full_name.trim()
+      ? user.user_metadata.full_name.trim()
+      : input.name.trim();
+
+  await notifySuperadminsNewWorkshopApplication({
+    workshopName: input.name.trim(),
+    communeSlug: input.communeSlug,
+    address: input.address.trim(),
+    phone: input.phone.trim(),
+    ownerName,
+    ownerEmail: user.email ?? "Sin correo",
+    servicesCount: servicesCount ?? 0,
+    isResubmission: true,
+  });
+
+  revalidatePath("/talleres");
+  revalidatePath("/admin");
+  return {
+    success:
+      "Postulación corregida y reenviada a revisión. Te avisaremos por correo apenas el equipo de icibici la valide.",
+  };
 }

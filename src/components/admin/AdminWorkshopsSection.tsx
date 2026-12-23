@@ -12,6 +12,7 @@ import {
   ExternalLink,
   Mail,
   MapPin,
+  Pencil,
   Phone,
   Search,
   Sparkles,
@@ -42,11 +43,14 @@ import {
 } from "@/components/ui/drawer";
 import {
   adminReviewWorkshopAction,
+  adminUpdateWorkshopProfileAction,
   adminUpdateWorkshopSettingsAction,
 } from "@/app/admin/actions";
+import { ACTIVE_BOOKING_STATUSES } from "@/lib/bookings";
 import { AdminPaginationBar } from "@/components/admin/AdminPaginationBar";
 import type {
   AdminActionFeedback,
+  AdminBookingItem,
   AdminUserItem,
   AdminWorkshopItem,
   AdminWorkshopOpeningDay,
@@ -56,6 +60,8 @@ import { cn } from "@/lib/utils";
 interface AdminWorkshopsSectionProps {
   workshops: AdminWorkshopItem[];
   users: AdminUserItem[];
+  bookings: AdminBookingItem[];
+  onInspectBookings?: (query: string) => void;
   onFeedback: (feedback: AdminActionFeedback) => void;
   onRefresh: () => void;
 }
@@ -120,9 +126,11 @@ function formatOpeningHoursSummary(
 interface WorkshopDrawerBodyProps {
   workshop: AdminWorkshopItem;
   owner: AdminUserItem | undefined;
+  activeBookings: AdminBookingItem[];
   communeMap: Map<string, string>;
   serviceLabelMap: Map<string, string>;
   bikeTypeMap: Map<string, string>;
+  onInspectBookings?: (query: string) => void;
   onFeedback: (feedback: AdminActionFeedback) => void;
   onRefresh: () => void;
   onClose: () => void;
@@ -131,9 +139,11 @@ interface WorkshopDrawerBodyProps {
 function WorkshopDrawerBody({
   workshop,
   owner,
+  activeBookings,
   communeMap,
   serviceLabelMap,
   bikeTypeMap,
+  onInspectBookings,
   onFeedback,
   onRefresh,
   onClose,
@@ -143,7 +153,59 @@ function WorkshopDrawerBody({
   );
   const [isFeatured, setIsFeatured] = React.useState(workshop.is_featured);
   const [reason, setReason] = React.useState(workshop.rejection_reason ?? "");
+  const [confirmSuspend, setConfirmSuspend] = React.useState(false);
+
+  const [editingProfile, setEditingProfile] = React.useState(false);
+  const [editName, setEditName] = React.useState(workshop.name);
+  const [editCommune, setEditCommune] = React.useState(workshop.commune_slug);
+  const [editAddress, setEditAddress] = React.useState(workshop.address);
+  const [editPhone, setEditPhone] = React.useState(workshop.phone ?? "");
+  const [editDescription, setEditDescription] = React.useState(
+    workshop.description ?? ""
+  );
+  const [editMaxDaily, setEditMaxDaily] = React.useState(
+    String(workshop.max_daily_bikes || 6)
+  );
+  const [editMinAdvance, setEditMinAdvance] = React.useState(
+    String(workshop.min_advance_hours || 2)
+  );
   const [isPending, startTransition] = React.useTransition();
+
+  function handleSaveProfile(e: React.FormEvent) {
+    e.preventDefault();
+    const maxDaily = Number(editMaxDaily);
+    const minAdv = Number(editMinAdvance);
+    if (!editName.trim() || !editAddress.trim()) {
+      onFeedback({ error: "Nombre y dirección son obligatorios." });
+      return;
+    }
+    if (Number.isNaN(maxDaily) || maxDaily < 1 || maxDaily > 50) {
+      onFeedback({ error: "Capacidad diaria debe estar entre 1 y 50." });
+      return;
+    }
+    if (Number.isNaN(minAdv) || minAdv < 0 || minAdv > 168) {
+      onFeedback({ error: "Anticipación mínima debe estar entre 0 y 168 horas." });
+      return;
+    }
+    onFeedback({});
+    startTransition(async () => {
+      const res = await adminUpdateWorkshopProfileAction({
+        workshopId: workshop.id,
+        name: editName,
+        communeSlug: editCommune,
+        address: editAddress,
+        phone: editPhone,
+        description: editDescription,
+        maxDailyBikes: Math.round(maxDaily),
+        minAdvanceHours: Math.round(minAdv),
+      });
+      onFeedback(res);
+      if (res.success) {
+        setEditingProfile(false);
+        onRefresh();
+      }
+    });
+  }
 
   const meta = STATUS_META[workshop.status] ?? {
     label: workshop.status,
@@ -561,6 +623,142 @@ function WorkshopDrawerBody({
           </div>
         </section>
 
+        {/* 4.5 Edit basic workshop profile */}
+        <section className="space-y-3 border-t border-[#E6EFF6] pt-5">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#023E8A]">
+              Ficha básica del taller
+            </h3>
+            <button
+              type="button"
+              onClick={() => setEditingProfile((prev) => !prev)}
+              className="inline-flex min-h-8 items-center gap-1 rounded-full bg-[#F7FBFE] px-3 text-[11px] font-bold text-[#0077B6] transition-colors hover:bg-[#CAF0F8]/60 cursor-pointer"
+            >
+              <Pencil className="h-3 w-3" aria-hidden="true" />
+              {editingProfile ? "Cerrar edición" : "Editar ficha"}
+            </button>
+          </div>
+
+          {editingProfile && (
+            <form
+              onSubmit={handleSaveProfile}
+              className="space-y-3 rounded-2xl bg-[#F7FBFE] p-4"
+            >
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <label className="space-y-1 sm:col-span-2">
+                  <span className="block text-[11px] font-bold text-[#023E8A]">
+                    Nombre
+                  </span>
+                  <input
+                    type="text"
+                    required
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                    className="h-9 w-full rounded-xl border border-[#ADE8F4] bg-white px-3 text-xs text-[#0B132B]"
+                  />
+                </label>
+
+                <label className="space-y-1">
+                  <span className="block text-[11px] font-bold text-[#023E8A]">
+                    Comuna
+                  </span>
+                  <select
+                    value={editCommune}
+                    onChange={(e) => setEditCommune(e.target.value)}
+                    className="h-9 w-full rounded-xl border border-[#ADE8F4] bg-white px-2.5 text-xs text-[#0B132B]"
+                  >
+                    {COMMUNES.map((c) => (
+                      <option key={c.slug} value={c.slug}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="space-y-1">
+                  <span className="block text-[11px] font-bold text-[#023E8A]">
+                    Teléfono / WhatsApp
+                  </span>
+                  <input
+                    type="tel"
+                    value={editPhone}
+                    onChange={(e) => setEditPhone(e.target.value)}
+                    className="h-9 w-full rounded-xl border border-[#ADE8F4] bg-white px-3 text-xs text-[#0B132B]"
+                  />
+                </label>
+
+                <label className="space-y-1 sm:col-span-2">
+                  <span className="block text-[11px] font-bold text-[#023E8A]">
+                    Dirección
+                  </span>
+                  <input
+                    type="text"
+                    required
+                    value={editAddress}
+                    onChange={(e) => setEditAddress(e.target.value)}
+                    className="h-9 w-full rounded-xl border border-[#ADE8F4] bg-white px-3 text-xs text-[#0B132B]"
+                  />
+                </label>
+
+                <label className="space-y-1">
+                  <span className="block text-[11px] font-bold text-[#023E8A]">
+                    Cupos diarios
+                  </span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={50}
+                    value={editMaxDaily}
+                    onChange={(e) => setEditMaxDaily(e.target.value)}
+                    className="h-9 w-full rounded-xl border border-[#ADE8F4] bg-white px-3 text-xs font-bold tabular-nums text-[#0B132B]"
+                  />
+                </label>
+
+                <label className="space-y-1">
+                  <span className="block text-[11px] font-bold text-[#023E8A]">
+                    Anticipación (h)
+                  </span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={168}
+                    value={editMinAdvance}
+                    onChange={(e) => setEditMinAdvance(e.target.value)}
+                    className="h-9 w-full rounded-xl border border-[#ADE8F4] bg-white px-3 text-xs font-bold tabular-nums text-[#0B132B]"
+                  />
+                </label>
+
+                <label className="space-y-1 sm:col-span-2">
+                  <span className="block text-[11px] font-bold text-[#023E8A]">
+                    Descripción
+                  </span>
+                  <textarea
+                    rows={3}
+                    value={editDescription}
+                    onChange={(e) => setEditDescription(e.target.value)}
+                    className="w-full resize-none rounded-xl border border-[#ADE8F4] bg-white px-3 py-2 text-xs text-[#0B132B]"
+                  />
+                </label>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <Button type="submit" size="sm" disabled={isPending}>
+                  Guardar ficha
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  disabled={isPending}
+                  onClick={() => setEditingProfile(false)}
+                >
+                  Cancelar
+                </Button>
+              </div>
+            </form>
+          )}
+        </section>
+
         {/* 5. Approval / Moderation decision */}
         <section className="space-y-3 border-t border-[#E6EFF6] pt-5">
           <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#023E8A]">
@@ -592,6 +790,62 @@ function WorkshopDrawerBody({
             />
           </div>
 
+          {confirmSuspend && workshop.status === "approved" && (
+            <div className="space-y-2.5 rounded-2xl bg-amber-50 p-4 text-xs text-amber-950">
+              <p className="font-bold">
+                Este taller tiene {activeBookings.length}{" "}
+                {activeBookings.length === 1
+                  ? "reserva activa"
+                  : "reservas activas"}
+                .
+              </p>
+              <p className="text-amber-900">
+                Suspenderlo lo ocultará de <strong>/buscar</strong>, pero las
+                citas existentes no se cancelarán automáticamente para que puedas
+                gestionarlas caso a caso:{" "}
+                <span className="font-mono font-bold">
+                  {activeBookings
+                    .slice(0, 6)
+                    .map((b) => b.booking_code)
+                    .join(", ")}
+                  {activeBookings.length > 6 ? "…" : ""}
+                </span>
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={isPending}
+                  onClick={() => handleReview("suspended")}
+                  className="bg-rose-700 hover:bg-rose-800"
+                >
+                  Confirmar suspensión
+                </Button>
+                {onInspectBookings && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      onClose();
+                      onInspectBookings(workshop.name);
+                    }}
+                  >
+                    Ver en Reservas
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setConfirmSuspend(false)}
+                >
+                  Cancelar
+                </Button>
+              </div>
+            </div>
+          )}
+
           <div className="flex flex-wrap gap-2">
             {workshop.status !== "approved" && (
               <Button
@@ -620,13 +874,19 @@ function WorkshopDrawerBody({
                 Rechazar postulación
               </Button>
             )}
-            {workshop.status === "approved" && (
+            {workshop.status === "approved" && !confirmSuspend && (
               <Button
                 type="button"
                 size="sm"
                 variant="outline"
                 disabled={isPending}
-                onClick={() => handleReview("suspended")}
+                onClick={() => {
+                  if (activeBookings.length > 0) {
+                    setConfirmSuspend(true);
+                  } else {
+                    handleReview("suspended");
+                  }
+                }}
                 className="min-h-10 border-rose-200 text-rose-700 hover:bg-rose-50"
               >
                 <XCircle className="h-4 w-4" aria-hidden="true" />
@@ -643,6 +903,8 @@ function WorkshopDrawerBody({
 export function AdminWorkshopsSection({
   workshops,
   users,
+  bookings,
+  onInspectBookings,
   onFeedback,
   onRefresh,
 }: AdminWorkshopsSectionProps) {
@@ -1048,9 +1310,15 @@ export function AdminWorkshopsSection({
                   ? ownerMap.get(selectedWorkshop.owner_id)
                   : undefined
               }
+              activeBookings={bookings.filter(
+                (b) =>
+                  b.workshop_id === selectedWorkshop.id &&
+                  ACTIVE_BOOKING_STATUSES.has(b.status)
+              )}
               communeMap={communeMap}
               serviceLabelMap={serviceLabelMap}
               bikeTypeMap={bikeTypeMap}
+              onInspectBookings={onInspectBookings}
               onFeedback={onFeedback}
               onRefresh={onRefresh}
               onClose={() => setSelectedWorkshopId(null)}

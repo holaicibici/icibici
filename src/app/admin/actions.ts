@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { sendWorkshopDecisionEmail } from "@/lib/email/resend";
 import { notifyBookingCancelled } from "@/lib/notifications/dispatch";
 import { refundBookingPaymentIfNeeded } from "@/lib/payments/mercadopago";
+import type { AdminBookingDiagnostics } from "@/components/admin/types";
 
 function revalidateAdminSurfaces() {
   revalidatePath("/admin");
@@ -85,6 +86,72 @@ export async function adminUpdateWorkshopSettingsAction(input: {
   return { success: "Configuración comercial del taller actualizada." };
 }
 
+export async function adminUpdateWorkshopProfileAction(input: {
+  workshopId: number;
+  name: string;
+  communeSlug: string;
+  address: string;
+  phone: string;
+  description: string;
+  maxDailyBikes: number;
+  minAdvanceHours: number;
+}): Promise<{ error?: string; success?: string }> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_update_workshop_profile", {
+    p_workshop_id: input.workshopId,
+    p_name: input.name.trim(),
+    p_commune_slug: input.communeSlug,
+    p_address: input.address.trim(),
+    p_phone: input.phone.trim(),
+    p_description: input.description.trim(),
+    p_max_daily_bikes: input.maxDailyBikes,
+    p_min_advance_hours: input.minAdvanceHours,
+  });
+
+  if (error) {
+    return {
+      error: error.message || "No pudimos actualizar la ficha del taller.",
+    };
+  }
+
+  revalidateAdminSurfaces();
+  return { success: "Ficha básica del taller actualizada correctamente." };
+}
+
+export async function adminGetBookingDiagnosticsAction(
+  bookingId: number
+): Promise<{ data?: AdminBookingDiagnostics; error?: string }> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("admin_get_booking_diagnostics", {
+    p_booking_id: bookingId,
+  });
+
+  if (error) {
+    return {
+      error: error.message || "No pudimos cargar el diagnóstico de la reserva.",
+    };
+  }
+
+  const raw =
+    data && typeof data === "object" && !Array.isArray(data)
+      ? (data as {
+          notifications?: unknown[];
+          payment_events?: unknown[];
+        })
+      : {};
+
+  return {
+    data: {
+      notifications: (Array.isArray(raw.notifications)
+        ? raw.notifications
+        : []) as AdminBookingDiagnostics["notifications"],
+      payment_events: (Array.isArray(raw.payment_events)
+        ? raw.payment_events
+        : []) as AdminBookingDiagnostics["payment_events"],
+    },
+  };
+}
+
 export async function adminSetUserSuspensionAction(input: {
   targetUserId: string;
   suspend: boolean;
@@ -106,7 +173,7 @@ export async function adminSetUserSuspensionAction(input: {
   revalidateAdminSurfaces();
   return {
     success: input.suspend
-      ? "Cuenta suspendida. El usuario ya no podrá iniciar sesión ni crear reservas."
+      ? "Cuenta suspendida. Si administraba un taller, también fue ocultado automáticamente del buscador."
       : "Cuenta reactivada correctamente.",
   };
 }
@@ -202,6 +269,8 @@ export async function adminCreateCouponAction(input: {
   maxUses?: number | null;
   workshopId?: number | null;
   expiresAt?: string | null;
+  requiresAuth?: boolean;
+  firstBookingOnly?: boolean;
 }): Promise<{ error?: string; success?: string }> {
   const supabase = await createClient();
   const { error } = await supabase.rpc("admin_create_coupon", {
@@ -213,6 +282,8 @@ export async function adminCreateCouponAction(input: {
     p_max_uses: input.maxUses && input.maxUses > 0 ? input.maxUses : undefined,
     p_workshop_id: input.workshopId ?? undefined,
     p_expires_at: input.expiresAt ? new Date(input.expiresAt).toISOString() : undefined,
+    p_requires_auth: Boolean(input.requiresAuth || input.firstBookingOnly),
+    p_first_booking_only: Boolean(input.firstBookingOnly),
   });
 
   if (error) {
