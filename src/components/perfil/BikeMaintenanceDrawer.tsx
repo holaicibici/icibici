@@ -6,7 +6,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
-  Activity,
   AlertCircle,
   AlertTriangle,
   Bike,
@@ -50,7 +49,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Progress, SegmentedHealthBar } from "@/components/ui/progress";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { BIKE_TYPES, COMMUNES, SERVICES } from "@/lib/catalog";
+import { BIKE_TYPES, COMMUNES } from "@/lib/catalog";
 import { formatBookingDate } from "@/lib/bookings";
 import {
   EQUIPMENT_FLAG_DEFINITIONS,
@@ -154,31 +153,6 @@ function formatShortDate(iso: string | null | undefined): string {
   }).format(date);
 }
 
-function formatServiceShortName(serviceSlug: string): string {
-  const found = SERVICES.find((s) => s.slug === serviceSlug);
-  if (!found) return "Agendar";
-  switch (found.slug) {
-    case "cambio-de-cadena":
-      return "Agendar cambio";
-    case "revision-de-frenos":
-      return "Agendar frenos";
-    case "purga-de-frenos-hidraulicos":
-      return "Agendar purga";
-    case "ajuste-de-cambios":
-      return "Agendar ajuste";
-    case "cambio-de-neumatico-o-camara":
-      return "Agendar neumático";
-    case "centrado-de-rueda":
-      return "Agendar centrado";
-    case "servicio-de-suspension":
-      return "Agendar suspensión";
-    case "revision-y-diagnostico":
-      return "Agendar revisión";
-    default:
-      return "Agendar mantención";
-  }
-}
-
 function getLevelBadgeVariant(level: WearLevel): "success" | "warning" | "danger" {
   if (level === "danger") return "danger";
   if (level === "warning") return "warning";
@@ -274,7 +248,7 @@ function BikeMaintenanceDrawerInner({
   const router = useRouter();
   const prefersReduced = useReducedMotion();
 
-  const initialUsage: UsageCondition =
+  const localUsage: UsageCondition =
     bike.usage_condition === "severo" ? "severo" : "normal";
   const initialKm = Math.max(0, Math.round(bike.odometer_km ?? 0));
 
@@ -285,7 +259,6 @@ function BikeMaintenanceDrawerInner({
   const [localOdometer, setLocalOdometer] = React.useState<number>(initialKm);
   const [kmInput, setKmInput] = React.useState<string>(String(initialKm));
   const [isEditingKm, setIsEditingKm] = React.useState(false);
-  const [localUsage, setLocalUsage] = React.useState<UsageCondition>(initialUsage);
   const [localFlagsOverride, setLocalFlagsOverride] = React.useState<
     Record<string, boolean>
   >(() => {
@@ -330,13 +303,9 @@ function BikeMaintenanceDrawerInner({
     [effectiveBike, componentStatuses]
   );
 
-  const [openSystems, setOpenSystems] = React.useState<Set<string>>(() => {
-    const alertSystems = report.systems
-      .filter((s) => s.dangerCount > 0 || s.warningCount > 0)
-      .map((s) => s.key);
-    if (alertSystems.length > 0) return new Set(alertSystems);
-    return new Set(report.systems.slice(0, 2).map((s) => s.key));
-  });
+  const [openSystems, setOpenSystems] = React.useState<Set<string>>(
+    () => new Set()
+  );
 
   const bikeTitle = bike.nickname
     ? `${bike.nickname} (${bike.brand})`
@@ -399,34 +368,6 @@ function BikeMaintenanceDrawerInner({
         return;
       }
       setFeedback({ success: `Kilometraje actualizado a ${formatKmNumber(clamped)} km.` });
-      router.refresh();
-    } finally {
-      setSavingSettings(false);
-    }
-  }
-
-  async function persistUsage(nextUsage: UsageCondition) {
-    if (isTransferPending || savingSettings || nextUsage === localUsage) return;
-    const prevUsage = localUsage;
-    setFeedback(null);
-    setLocalUsage(nextUsage);
-    setSavingSettings(true);
-    try {
-      const res = await updateBikeMaintenanceSettingsAction({
-        bikeId: bike.id,
-        usageCondition: nextUsage,
-      });
-      if (res.error) {
-        setLocalUsage(prevUsage);
-        setFeedback({ error: res.error });
-        return;
-      }
-      setFeedback({
-        success:
-          nextUsage === "severo"
-            ? "Modo severo activado: los intervalos por km y uso se redujeron a la mitad."
-            : "Modo normal activado.",
-      });
       router.refresh();
     } finally {
       setSavingSettings(false);
@@ -646,56 +587,11 @@ function BikeMaintenanceDrawerInner({
                 </div>
               )}
             </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <span
-                title="Próximamente podrás conectar Strava para sincronizar tus kilómetros automáticamente y calcular el desgaste real en vivo."
-                className="inline-flex items-center gap-1 rounded-full border border-[#FC4C02]/25 bg-[#FC4C02]/8 px-2.5 py-1 text-[11px] font-bold text-[#C2410C]"
-              >
-                <Activity className="h-3 w-3" aria-hidden="true" />
-                Strava · Próximamente
-              </span>
-
-              <div
-                role="group"
-                aria-label="Condición de uso de la bicicleta"
-                className="inline-flex rounded-xl border border-[#ADE8F4] bg-white p-0.5"
-              >
-                <button
-                  type="button"
-                  disabled={isTransferPending || savingSettings}
-                  aria-pressed={localUsage === "normal"}
-                  onClick={() => void persistUsage("normal")}
-                  className={cn(
-                    "rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors disabled:opacity-60 cursor-pointer",
-                    localUsage === "normal"
-                      ? "bg-[#023E8A] text-white"
-                      : "text-[#4A5872] hover:text-[#023E8A]"
-                  )}
-                >
-                  Normal
-                </button>
-                <button
-                  type="button"
-                  disabled={isTransferPending || savingSettings}
-                  aria-pressed={localUsage === "severo"}
-                  onClick={() => void persistUsage("severo")}
-                  className={cn(
-                    "rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors disabled:opacity-60 cursor-pointer",
-                    localUsage === "severo"
-                      ? "bg-amber-500 text-[#0B132B]"
-                      : "text-[#4A5872] hover:text-[#023E8A]"
-                  )}
-                >
-                  Severo
-                </button>
-              </div>
-            </div>
           </div>
         </div>
 
         {/* Summary health bar + equipment trigger */}
-        <div className="space-y-2">
+        <div className="space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-bold text-[#023E8A]">
               Estado general ({report.summary.total} piezas)
@@ -705,10 +601,10 @@ function BikeMaintenanceDrawerInner({
               aria-expanded={showEquipment}
               onClick={() => setShowEquipment((prev) => !prev)}
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer",
+                "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer",
                 showEquipment
-                  ? "border-[#023E8A] bg-[#023E8A] text-white"
-                  : "border-[#ADE8F4] bg-white text-[#023E8A] hover:border-[#0077B6] hover:bg-[#F7FBFE]"
+                  ? "bg-[#EAF7FC] text-[#023E8A]"
+                  : "text-[#0077B6] hover:bg-[#F7FBFE] hover:text-[#023E8A]"
               )}
             >
               <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
@@ -720,58 +616,84 @@ function BikeMaintenanceDrawerInner({
             warningCount={report.summary.warningCount}
             dangerCount={report.summary.dangerCount}
           />
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div
+            role="group"
+            aria-label="Filtrar piezas por estado"
+            className="flex flex-wrap items-center gap-x-1 gap-y-1 pt-0.5 text-xs"
+          >
             {(
               [
                 {
                   key: "all" as const,
-                  label: `Todos (${report.summary.total})`,
+                  label: `Todos`,
+                  count: report.summary.total,
                 },
                 {
                   key: "danger" as const,
-                  label: `Por cambiar (${report.summary.dangerCount})`,
-                  dot: "bg-rose-600",
+                  label:
+                    report.summary.dangerCount === 1 ? "urgente" : "urgentes",
+                  count: report.summary.dangerCount,
+                  dot: "bg-rose-500",
                 },
                 {
                   key: "warning" as const,
-                  label: `Por revisar (${report.summary.warningCount})`,
-                  dot: "bg-amber-500",
+                  label: "revisar",
+                  count: report.summary.warningCount,
+                  dot: "bg-amber-400",
                 },
                 {
                   key: "ok" as const,
-                  label: `Al día (${report.summary.okCount})`,
+                  label: "al día",
+                  count: report.summary.okCount,
                   dot: "bg-emerald-500",
                 },
-              ] satisfies { key: WearFilterKey; label: string; dot?: string }[]
-            ).map((pill) => {
-              const active = filter === pill.key;
+              ] satisfies {
+                key: WearFilterKey;
+                label: string;
+                count: number;
+                dot?: string;
+              }[]
+            ).map((item, idx) => {
+              const active = filter === item.key;
               return (
-                <button
-                  key={pill.key}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => {
-                    setFilter(pill.key);
-                    if (tab !== "piezas") setTab("piezas");
-                  }}
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer tabular-nums",
-                    active
-                      ? "border-[#023E8A] bg-[#023E8A] text-white"
-                      : "border-[#ADE8F4] bg-white text-[#4A5872] hover:border-[#0077B6] hover:text-[#023E8A]"
-                  )}
-                >
-                  {pill.dot && (
+                <React.Fragment key={item.key}>
+                  {idx > 0 && (
                     <span
                       aria-hidden="true"
-                      className={cn(
-                        "h-2 w-2 rounded-full",
-                        active ? "bg-white" : pill.dot
-                      )}
-                    />
+                      className="select-none px-0.5 text-[#CBD5E1]"
+                    >
+                      ·
+                    </span>
                   )}
-                  {pill.label}
-                </button>
+                  <button
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      const next: WearFilterKey =
+                        active && item.key !== "all" ? "all" : item.key;
+                      setFilter(next);
+                      if (tab !== "piezas") setTab("piezas");
+                    }}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs transition-colors cursor-pointer tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0077B6]",
+                      active
+                        ? "bg-[#EAF7FC] font-bold text-[#023E8A]"
+                        : "font-medium text-[#4A5872] hover:bg-[#F7FBFE] hover:text-[#023E8A]"
+                    )}
+                  >
+                    {item.dot && (
+                      <span
+                        aria-hidden="true"
+                        className={cn("h-2 w-2 shrink-0 rounded-full", item.dot)}
+                      />
+                    )}
+                    <span>
+                      {item.key === "all"
+                        ? `${item.label} (${item.count})`
+                        : `${item.count} ${item.label}`}
+                    </span>
+                  </button>
+                </React.Fragment>
               );
             })}
           </div>
@@ -934,42 +856,28 @@ function BikeMaintenanceDrawerInner({
                   return (
                     <section
                       key={sys.key}
-                      className="overflow-hidden rounded-2xl bg-[#023E8A] shadow-[0_4px_14px_rgba(2,62,138,0.14)]"
+                      className="overflow-hidden rounded-2xl border border-[#E6EFF6] bg-white shadow-[0_6px_18px_rgba(2,62,138,0.06)]"
                     >
                       <button
                         type="button"
                         aria-expanded={isOpen}
                         onClick={() => toggleSystem(sys.key)}
-                        className="flex w-full items-center justify-between gap-3 bg-[#023E8A] px-3.5 py-3 text-left text-white transition-colors hover:bg-[#033270] cursor-pointer"
+                        className="flex w-full items-center justify-between gap-3 bg-white px-3.5 py-3 text-left text-[#023E8A] transition-colors hover:bg-[#F7FBFE] cursor-pointer"
                       >
                         <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-                          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-[#023E8A]">
+                          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#EAF7FC] text-[#023E8A]">
                             <SystemIcon systemKey={sys.key} />
                           </span>
-                          <span className="text-base font-extrabold tracking-tight text-white sm:text-lg">
+                          <span className="text-base font-extrabold tracking-tight text-[#023E8A] sm:text-lg">
                             {sys.label}
                           </span>
-                          <span className="rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-bold text-white tabular-nums">
-                            {sys.components.length}
-                          </span>
-                          {sys.dangerCount > 0 && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-extrabold text-rose-900 tabular-nums">
-                              {sys.dangerCount} urgente
-                              {sys.dangerCount > 1 ? "s" : ""}
-                            </span>
-                          )}
-                          {sys.warningCount > 0 && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-950 tabular-nums">
-                              {sys.warningCount} revisar
-                            </span>
-                          )}
                         </div>
                         <motion.span
                           animate={{ rotate: isOpen ? 180 : 0 }}
                           transition={
                             prefersReduced ? { duration: 0 } : TACTILE_SPRING
                           }
-                          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white text-[#023E8A]"
+                          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#F1F7FB] text-[#023E8A]"
                         >
                           <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
                         </motion.span>
@@ -995,35 +903,24 @@ function BikeMaintenanceDrawerInner({
                             }}
                             className="overflow-hidden"
                           >
-                            <div className="space-y-2.5 bg-[#023E8A] px-3 pb-3 pt-1 sm:px-3.5 sm:pb-3.5">
+                            <div className="divide-y divide-[#E6EFF6] border-t border-[#E6EFF6] bg-white px-4 sm:px-5">
                               {sys.components.map((item) => {
                                 const isLogging = loggingKey === item.key;
                                 const isBusy = busyComponentKey === item.key;
                                 const isInfoOpen = expandedInfoKey === item.key;
-                                const showBookBtn =
-                                  !isTransferPending &&
-                                  (item.level === "danger" ||
-                                    item.level === "warning");
 
                                 return (
                                   <article
                                     key={item.key}
-                                    className={cn(
-                                      "space-y-2 rounded-xl border-l-[5px] bg-white px-3 py-2.5 shadow-[0_2px_8px_rgba(11,19,43,0.16)]",
-                                      item.level === "danger"
-                                        ? "border-l-rose-600"
-                                        : item.level === "warning"
-                                          ? "border-l-amber-500"
-                                          : "border-l-emerald-500"
-                                    )}
+                                    className="space-y-2 py-3.5"
                                   >
                                     {/* Banda superior: Título + frecuencia + badge */}
-                                    <div className="flex items-start justify-between gap-2">
-                                      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1">
-                                        <h4 className="text-[13px] font-extrabold leading-tight text-[#023E8A] sm:text-sm">
+                                    <div className="flex items-start justify-between gap-3">
+                                      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5">
+                                        <h4 className="text-[13px] font-bold leading-tight text-[#023E8A] sm:text-sm">
                                           {item.label}
                                         </h4>
-                                        <span className="rounded-md bg-[#F1F7FB] px-1.5 py-0.5 text-[10px] font-semibold text-[#4A5872] whitespace-nowrap">
+                                        <span className="text-[11px] font-medium text-[#64748B] whitespace-nowrap">
                                           Cada {item.intervalSummary}
                                         </span>
                                         <button
@@ -1035,7 +932,7 @@ function BikeMaintenanceDrawerInner({
                                               isInfoOpen ? null : item.key
                                             )
                                           }
-                                          className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[#0077B6] transition-colors hover:bg-[#EAF7FC] cursor-pointer"
+                                          className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[#94A3B8] transition-colors hover:bg-[#EAF7FC] hover:text-[#0077B6] cursor-pointer"
                                         >
                                           <Info
                                             className="h-3.5 w-3.5"
@@ -1054,7 +951,7 @@ function BikeMaintenanceDrawerInner({
                                     </div>
 
                                     {isInfoOpen && (
-                                      <div className="space-y-1.5 rounded-lg border border-[#ADE8F4]/80 bg-[#F7FBFE] px-2.5 py-2 text-xs text-[#0B132B]">
+                                      <div className="space-y-1.5 rounded-xl bg-[#F7FBFE] px-3 py-2.5 text-xs text-[#0B132B]">
                                         <p className="leading-relaxed">
                                           {item.checkDescription}
                                         </p>
@@ -1090,36 +987,27 @@ function BikeMaintenanceDrawerInner({
                                       </div>
                                     )}
 
-                                    {/* Banda de desgaste: barra + % en una sola línea */}
-                                    <div className="flex items-center gap-2.5">
+                                    {/* Banda de desgaste: barra más fina + % en una sola línea */}
+                                    <div className="flex items-center gap-3">
                                       <Progress
                                         value={item.displayPct}
                                         tone={item.level}
                                         size="md"
-                                        className="h-3 flex-1"
+                                        className="h-2 flex-1"
                                         aria-label={`Desgaste de ${item.label}: ${item.displayPct}%`}
                                       />
-                                      <span className="w-9 shrink-0 text-right text-xs font-extrabold text-[#023E8A] tabular-nums">
+                                      <span className="w-9 shrink-0 text-right text-xs font-bold text-[#4A5872] tabular-nums">
                                         {item.displayPct}%
                                       </span>
                                     </div>
 
-                                    {/* Banda inferior: restante + origen + acciones compactas */}
-                                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 text-[11px]">
-                                      <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[#4A5872]">
-                                        <span
-                                          className={cn(
-                                            "font-bold",
-                                            item.level === "danger"
-                                              ? "text-rose-800"
-                                              : item.level === "warning"
-                                                ? "text-amber-900"
-                                                : "text-emerald-800"
-                                          )}
-                                        >
+                                    {/* Banda inferior: restante neutro + origen + acción discreta */}
+                                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px]">
+                                      <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[#64748B]">
+                                        <span className="font-medium text-[#4A5872]">
                                           {item.remainingText}
                                         </span>
-                                        <span aria-hidden="true" className="text-[#ADE8F4]">
+                                        <span aria-hidden="true" className="text-[#CBD5E1]">
                                           ·
                                         </span>
                                         <span className="inline-flex items-center gap-1">
@@ -1137,11 +1025,11 @@ function BikeMaintenanceDrawerInner({
                                             />
                                           ) : (
                                             <Clock
-                                              className="h-3 w-3 shrink-0 text-[#0077B6]/70"
+                                              className="h-3 w-3 shrink-0 text-[#94A3B8]"
                                               aria-hidden="true"
                                             />
                                           )}
-                                          <span>
+                                          <span className="tabular-nums">
                                             {item.matchedStatus
                                               ? item.provenanceLabel
                                               : `${formatKmNumber(item.elapsedKm)} km`}
@@ -1153,66 +1041,7 @@ function BikeMaintenanceDrawerInner({
                                       </div>
 
                                       {!isTransferPending && (
-                                        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-                                          {showBookBtn &&
-                                            (onNavigateSearch ? (
-                                              <button
-                                                type="button"
-                                                onClick={() => {
-                                                  const sp = new URLSearchParams(
-                                                    bookingBaseQuery
-                                                  );
-                                                  sp.set(
-                                                    "servicio",
-                                                    item.bookingServiceSlug
-                                                  );
-                                                  sp.set("pauta", "1");
-                                                  sp.set("pieza", item.key);
-                                                  onNavigateSearch(sp);
-                                                }}
-                                                className={cn(
-                                                  buttonVariants({
-                                                    variant:
-                                                      item.level === "danger"
-                                                        ? "primary"
-                                                        : "outline",
-                                                    size: "sm",
-                                                  }),
-                                                  "min-h-8 px-2.5 text-[11px] sm:min-h-7 cursor-pointer"
-                                                )}
-                                              >
-                                                <CalendarPlus
-                                                  className="h-3 w-3"
-                                                  aria-hidden="true"
-                                                />
-                                                {formatServiceShortName(
-                                                  item.bookingServiceSlug
-                                                )}
-                                              </button>
-                                            ) : (
-                                              <Link
-                                                href={`/buscar?servicio=${encodeURIComponent(item.bookingServiceSlug)}&${bookingBaseQuery}&pauta=1&pieza=${encodeURIComponent(item.key)}`}
-                                                className={cn(
-                                                  buttonVariants({
-                                                    variant:
-                                                      item.level === "danger"
-                                                        ? "primary"
-                                                        : "outline",
-                                                    size: "sm",
-                                                  }),
-                                                  "min-h-8 px-2.5 text-[11px] sm:min-h-7"
-                                                )}
-                                              >
-                                                <CalendarPlus
-                                                  className="h-3 w-3"
-                                                  aria-hidden="true"
-                                                />
-                                                {formatServiceShortName(
-                                                  item.bookingServiceSlug
-                                                )}
-                                              </Link>
-                                            ))}
-
+                                        <div className="flex shrink-0 flex-wrap items-center gap-2">
                                           <button
                                             type="button"
                                             disabled={isBusy}
@@ -1235,10 +1064,10 @@ function BikeMaintenanceDrawerInner({
                                                 setLogNote("");
                                               }
                                             }}
-                                            className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[#CBE6F2] bg-[#F7FBFE] px-2 text-[11px] font-bold text-[#023E8A] transition-colors hover:border-[#0077B6] hover:bg-[#EAF7FC] cursor-pointer sm:min-h-7"
+                                            className="inline-flex min-h-8 items-center gap-1 rounded-full px-2 text-[11px] font-semibold text-[#0077B6] transition-colors hover:bg-[#EAF7FC] hover:text-[#023E8A] cursor-pointer sm:min-h-7"
                                           >
                                             <Check
-                                              className="h-3 w-3 text-[#0077B6]"
+                                              className="h-3 w-3"
                                               aria-hidden="true"
                                             />
                                             {isLogging ? "Cancelar" : "Mantención propia"}
@@ -1251,7 +1080,7 @@ function BikeMaintenanceDrawerInner({
                                               onClick={() =>
                                                 void handleUndoLog(item)
                                               }
-                                              className="inline-flex min-h-8 items-center gap-1 rounded-lg px-1.5 text-[11px] font-semibold text-[#4A5872] underline hover:text-rose-700 cursor-pointer sm:min-h-7"
+                                              className="inline-flex min-h-8 items-center gap-1 rounded-full px-2 text-[11px] font-medium text-[#64748B] transition-colors hover:bg-rose-50 hover:text-rose-700 cursor-pointer sm:min-h-7"
                                             >
                                               <RotateCcw
                                                 className="h-3 w-3"
